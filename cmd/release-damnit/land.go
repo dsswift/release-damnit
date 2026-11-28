@@ -31,7 +31,9 @@ Before each push it runs the repository's check (release-please-config.json
 "check") on exactly the tree that lands, signs a landing proof with your SSH
 signing key (git's user.signingkey), and pushes it as a git note on
 refs/notes/release-damnit with the commit, atomically. A failed check pushes
-nothing. release-damnit verify checks the proof in the pipeline.
+nothing. release-damnit verify checks the proof in the pipeline. When
+release-damnit check already passed on exactly the landing tree, with your
+key, land uses the proof it kept and does not run the check again.
 
 With --proven, for a lander whose check must run away from its keys: land
 runs no check. It lands main's own commits only when HEAD already carries a

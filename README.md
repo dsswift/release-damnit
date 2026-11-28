@@ -77,6 +77,7 @@ With no command, release-damnit runs the release analysis above. Its flags and o
 | `check-commits <range>` | Checks every non-merge commit in a revision range, e.g. `origin/main..HEAD`. |
 | `commit` | Commits the pending changes. Claude groups the files and writes messages that pass the commit rules. |
 | `land [branch]` | Runs the check, signs its proof, and lands main's local commits, or a branch as one `--no-ff` merge. |
+| `check` | Runs the check in the working tree and keeps a signed proof for that tree, so land of the same tree does not run it again. |
 | `attest` | Signs a landing proof for HEAD's tree whose check passed elsewhere, for `land --proven`. |
 | `verify` | Checks that the commit being released carries a landing proof from an allowed signer. A pipeline's first step. |
 | `sync [dir...]` | Fast-forwards local main to the remote main, carrying uncommitted changes forward. |
@@ -243,6 +244,20 @@ When the push is rejected and land retries:
 - **Only the proofs moved** (another landing pushed its note first): the tree is the same, so the proof is kept, written on top of the remote's notes, and pushed again. The check does not rerun.
 
 A repository whose config names no `check` lands as before, with a warning that the landing carries no proof. A pipeline that verifies refuses it.
+
+### Check while you work, land in seconds
+
+An agent runs the full check while it works, on the files it is about to commit. Land would run it again on the same tree. Run it through release-damnit instead, and land does not:
+
+```bash
+release-damnit check   # run the check in the working tree; keep its proof
+git commit ...         # commit exactly the files the check saw
+release-damnit land    # the landing tree has a kept proof: the check does not run
+```
+
+`check` works out the tree the working tree would commit (every tracked and untracked file git does not ignore), runs the repository's `check` there, and works the tree out again. When the check passed and the tree did not change while it ran, it signs the same statement land would, with the same key, and keeps it under the git directory, in `release-damnit/proven/<tree>`. It pushes nothing and writes no note.
+
+Before land runs the check on a landing tree, it looks for a kept proof of exactly that tree that names the repository's `check` and that this lander's key signed. If there is one, it is the landing's proof. If not (the files changed, main moved and the rebase made a new tree, the check command changed), land runs the check as always. Land keeps each proof it signs the same way, so landing the same tree again does not rerun it either. Kept proofs never leave the machine.
 
 ### A check that runs away from the keys
 

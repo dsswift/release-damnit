@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.15.1](https://github.com/dsswift/release-damnit/compare/v1.15.0...v1.15.1) (2026-11-28)
+
+### Bug Fixes
+
+* fetch the release binary for a pinned commit ([041d7e0](https://github.com/dsswift/release-damnit/commit/041d7e0f5c43d89b868f26dd7a42199154806ca1))
+
 ## [1.15.0](https://github.com/dsswift/release-damnit/compare/v1.14.0...v1.15.0) (2026-11-28)
 
 ### Features

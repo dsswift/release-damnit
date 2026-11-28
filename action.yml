@@ -82,8 +82,10 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    # A release tag runs that release's own binary, downloaded in seconds. Any
-    # other ref (a branch, a commit, a local `uses: ./`) is built from source.
+    # A release runs that release's own binary, downloaded in seconds: the ref
+    # is the release's tag, or the full commit sha the tag names (how callers
+    # pin actions), checked against the tag on GitHub. Any other ref (a
+    # branch, another commit, a local `uses: ./`) is built from source.
     - name: Fetch release-damnit
       id: fetch
       shell: bash
@@ -96,8 +98,21 @@ runs:
         case "$RUNNER_ARCH" in X64) arch=amd64 ;; ARM64) arch=arm64 ;; *) arch="" ;; esac
         ext=""; [ "$os" = windows ] && ext=.exe
         fetched=false
-        if [[ "$ACTION_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ -n "$os" ] && [ -n "$arch" ]; then
-          url="https://github.com/dsswift/release-damnit/releases/download/$ACTION_REF/release-damnit-$os-$arch$ext"
+        tag=""
+        if [[ "$ACTION_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          tag="$ACTION_REF"
+        elif [[ "$ACTION_REF" =~ ^[0-9a-f]{40}$ ]] && [ -f "$GITHUB_ACTION_PATH/VERSION" ]; then
+          named="v$(tr -d '[:space:]' < "$GITHUB_ACTION_PATH/VERSION")"
+          # The tag must name this very commit, or the binary is another
+          # commit's.
+          refs="$(git ls-remote https://github.com/dsswift/release-damnit "refs/tags/$named^{}" "refs/tags/$named" 2>/dev/null)"
+          # An annotated tag names its commit on the peeled (^{}) line.
+          at="$(awk '$2 ~ /\^\{\}$/ {print $1}' <<<"$refs")"
+          [ -n "$at" ] || at="$(awk '{print $1}' <<<"$refs" | head -1)"
+          [ "$at" = "$ACTION_REF" ] && tag="$named"
+        fi
+        if [ -n "$tag" ] && [ -n "$os" ] && [ -n "$arch" ]; then
+          url="https://github.com/dsswift/release-damnit/releases/download/$tag/release-damnit-$os-$arch$ext"
           if curl -fsSL --retry 3 -o "$bin/release-damnit$ext" "$url"; then
             chmod +x "$bin/release-damnit$ext"
             fetched=true

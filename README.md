@@ -124,7 +124,7 @@ The scope must match the files:
 
 Files outside every package can ride along with one package's files. Deletions and both sides of a rename count. Merge, `Revert "`, `fixup!`, `squash!` and release commits (`chore: release ...`, `chore(release): ...`) pass without a check. A repo with no `release-please-config.json` gets only the header rules, and any scope.
 
-### Work Trailer
+### Work Items
 
 A repo can ask every commit to name the work it is part of. It turns this on by naming a work kind in the `vantage.yaml` at its root:
 
@@ -133,24 +133,29 @@ roadmap: APP   # the kind its roadmap items are
 work: APPW     # the kind its work items are
 ```
 
-Then every checked commit ends with a trailer, in its last paragraph, that names an item of the work kind or the roadmap kind:
+Then every checked commit names an item of the work kind or the roadmap kind, in any form Vantage reads, in the header or the body:
 
 ```text
+feat(web): add the login page for #APPW-15
+feat(web): add the login page
+
+Fixes APPW-15
+
 feat(web): add the login page
 
 Work: APPW-15
 ```
 
-- Name several items comma separated (`Work: APPW-15, APP-4`) or on several `Work:` lines.
-- An item of another kind, or anything that is not `KIND-<number>`, fails.
-- A `Work:` line above the last paragraph fails: git reads trailers only from the last one.
+- A `Work:` trailer, `#APPW-15`, a bare `APPW-15`, a forge's closing words (`Fixes`, `Closes`, `Resolves`, `Implements`, and their other forms), Jira's `APPW-15 #done`, and Linear's `Part of APP-4` all count.
+- A key counts only as a whole word of one of the repo's kinds. `SHA-256`, `XAPPW-15`, and `APPW-15-2` name nothing.
+- A `Work:` line must name only items of the repo's kinds. Name several comma separated (`Work: APPW-15, APP-4`) or on several lines.
 - Only the top-level `work:` and `roadmap:` keys are read. A `# comment` after a value is dropped.
 - With no `vantage.yaml`, or one with no `work:` key, the rule is off. Naming only `roadmap:` does not turn it on.
 - Commits that skip the check (merges, reverts, fixups, release commits) skip this rule too.
 
 ```text
 $ git commit -m "feat(web): add the login page"
-release-damnit check-commit: no "Work:" trailer; end the message with a line like "Work: APPW-15" naming the APPW or APP item this commit is part of (vantage.yaml)
+release-damnit check-commit: no item named; name the APPW or APP item this commit is part of, in any form: "Work: APPW-15", "#APPW-15", "Fixes APPW-15", or a bare APPW-15 (vantage.yaml)
 ```
 
 ```text
@@ -184,7 +189,7 @@ It shows the plan and asks before committing. Each commit is a plain `git commit
 
 Files that may hold secrets are skipped and listed, and never read or sent: `appsettings.json`, `local.settings.json`, `docker-compose.yml`, `.env`, `.env.*`, `credentials.json`. Commit their non-secret parts by hand.
 
-In a repo that [tracks work](#work-trailer), `--work` is required. It names the items the commits are part of (repeat it, or comma separate), and each commit ends with that `Work:` trailer.
+In a repo that [tracks work](#work-items), `--work` is required. It names the items the commits are part of (repeat it, or comma separate), and each commit ends with that `Work:` trailer.
 
 It runs the `claude` CLI (Claude Code) in print mode with structured output. `--model` picks the model (default `haiku`). There is no other configuration.
 

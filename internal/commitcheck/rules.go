@@ -1,6 +1,6 @@
 // Package commitcheck enforces the commit convention: a conventional header
 // whose scope names the one package the commit touches, and, in a repo that
-// tracks work, a trailer naming the item the commit is part of.
+// tracks work, a reference naming the item the commit is part of.
 package commitcheck
 
 import (
@@ -26,7 +26,7 @@ type Rules struct {
 	Config *config.Config
 
 	// Work is the repo's work tracking from its vantage.yaml. When it is
-	// on, every message names its item in a "Work:" trailer.
+	// on, every message names its item, in any form Vantage reads.
 	Work Tracking
 }
 
@@ -208,41 +208,66 @@ func checkScope(rules Rules, h Header, files []string) []string {
 
 var itemPattern = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]*)-([0-9]+)$`)
 
-// checkWork checks the "Work:" trailers in the message's trailer block, its
-// last paragraph after the header. Each names one or more items, comma
-// separated, of the repo's work or roadmap kind.
+// keyPattern finds a word shaped like an item key anywhere in a message.
+var keyPattern = regexp.MustCompile(`[A-Za-z][A-Za-z0-9]*-[0-9]+`)
+
+// checkWork checks that the message names an item of the repo's work or
+// roadmap kind, in any form Vantage reads: a "Work:" trailer, "#APPW-15",
+// a bare "APPW-15", or a forge's closing words ("Fixes APPW-15"), in the
+// header or the body. A "Work:" line must still name only keys of the
+// repo's kinds, since it says nothing else.
 func checkWork(t Tracking, message string) []string {
 	if !t.On() {
 		return nil
 	}
 	paragraphs := bodyParagraphs(message)
-	var trailers []string
-	if len(paragraphs) > 1 {
-		trailers = workValues(paragraphs[len(paragraphs)-1])
-	}
-	if len(trailers) == 0 {
-		for i, p := range paragraphs {
-			if i == 0 {
-				p = p[1:]
-			}
-			if len(workValues(p)) > 0 {
-				return []string{fmt.Sprintf("the \"Work:\" trailer must be in the last paragraph of the message, with any other trailers (%s)", VantageFile)}
-			}
-		}
-		return []string{fmt.Sprintf("no \"Work:\" trailer; end the message with a line like \"Work: %s\" naming the %s item this commit is part of (%s)", t.example(), t.kindNames(), VantageFile)}
-	}
-
 	var problems []string
-	for _, value := range trailers {
-		items := strings.Split(value, ",")
-		for _, item := range items {
-			item = strings.TrimSpace(item)
-			if p := t.itemProblem(item); p != "" {
-				problems = append(problems, fmt.Sprintf("\"Work: %s\": %s", strings.TrimSpace(value), p))
+	named := false
+	for _, p := range paragraphs {
+		for _, line := range p {
+			if len(t.keysIn(line)) > 0 {
+				named = true
 			}
 		}
+		for _, value := range workValues(p) {
+			for _, item := range strings.Split(value, ",") {
+				if pr := t.itemProblem(strings.TrimSpace(item)); pr != "" {
+					problems = append(problems, fmt.Sprintf("\"Work: %s\": %s", strings.TrimSpace(value), pr))
+				}
+			}
+		}
+	}
+	if !named && len(problems) == 0 {
+		ex := t.example()
+		return []string{fmt.Sprintf("no item named; name the %s item this commit is part of, in any form: \"Work: %s\", \"#%s\", \"Fixes %s\", or a bare %s (%s)", t.kindNames(), ex, ex, ex, ex, VantageFile)}
 	}
 	return problems
+}
+
+// keysIn returns the item keys of the repo's kinds that stand as whole
+// words in a line: not inside a longer word, a path segment's middle, or a
+// version such as SHA-256 of a kind the repo does not name.
+func (t Tracking) keysIn(line string) []string {
+	var keys []string
+	for _, loc := range keyPattern.FindAllStringIndex(line, -1) {
+		if loc[0] > 0 && wordByte(line[loc[0]-1]) {
+			continue
+		}
+		if loc[1] < len(line) && (wordByte(line[loc[1]]) || line[loc[1]] == '-' && loc[1]+1 < len(line) && line[loc[1]+1] >= '0' && line[loc[1]+1] <= '9') {
+			continue
+		}
+		key := line[loc[0]:loc[1]]
+		kind, _, _ := strings.Cut(key, "-")
+		if contains(t.kinds(), kind) {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
+// wordByte reports whether b continues a word a key cannot sit inside.
+func wordByte(b byte) bool {
+	return b == '_' || b == '-' || b >= '0' && b <= '9' || b >= 'A' && b <= 'Z' || b >= 'a' && b <= 'z'
 }
 
 // itemProblem says what is wrong with one item key, or nothing.

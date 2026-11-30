@@ -1,3 +1,4 @@
 document: release-damnit
 decisions: RD
 watch: [cmd/, internal/, pkg/, e2e/, scripts/, action.yml, Makefile, README.md, release-please-config.json, .github/workflows/]
+roadmap: RDR

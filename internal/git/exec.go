@@ -18,6 +18,20 @@ func Output(dir string, args ...string) (string, error) {
 	return runGit(dir, args...)
 }
 
+// Raw runs git in dir and returns its stdout exactly as written, for a
+// file's contents, whose trailing newline matters.
+func Raw(dir string, args ...string) ([]byte, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("git %s failed: %v\nstderr: %s", strings.Join(args, " "), err, stderr.String())
+	}
+	return stdout.Bytes(), nil
+}
+
 // OutputNUL runs git in dir and splits its NUL-separated stdout, as written by
 // -z, into fields. Paths with unusual characters come back unquoted.
 func OutputNUL(dir string, args ...string) ([]string, error) {

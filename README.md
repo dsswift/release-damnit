@@ -248,6 +248,8 @@ When the push is rejected and land retries:
 - **Main moved** (a CI version commit, another landing): land rebases or merges again. The new tree is not the one checked, so the check runs again and a new proof is signed.
 - **Only the proofs moved** (another landing pushed its note first): the tree is the same, so the proof is kept, written on top of the remote's notes, and pushed again. The check does not rerun.
 
+A release that lands meanwhile rewrites the version in each extra file. When the change edits a line beside that version (a plugin manifest's description beside its `version`), the merge or rebase stops there. Land settles it when every conflicted file is an extra file in which main changed only the version: it keeps the change's file and writes main's version into it with the release's own writer, then goes on. Any other conflict stops land as before.
+
 A repository whose config names no `check` lands as before, with a warning that the landing carries no proof. A pipeline that verifies refuses it.
 
 ### Check while you work, land in seconds

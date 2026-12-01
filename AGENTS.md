@@ -39,4 +39,4 @@ Decisions live in the Vantage registry `vantage.yaml` names (`RD`). Read them be
 
 ## Install
 
-After a release lands, install it on this machine: `go install github.com/dsswift/release-damnit/cmd/release-damnit@latest`.
+After a release lands, install it on this machine where the path finds it first: `GOBIN="$(dirname "$(command -v release-damnit)")" go install github.com/dsswift/release-damnit/cmd/release-damnit@latest`.

@@ -278,8 +278,13 @@ func (l *lander) landMain() error {
 }
 
 func (l *lander) rebase(onto string) error {
-	if _, err := l.git("rebase", "--quiet", onto); err != nil {
+	_, err := l.git("rebase", "--quiet", onto)
+	for err != nil {
 		files, _ := git.OutputNUL(l.root, "diff", "--name-only", "--diff-filter=U", "-z")
+		if settled, settleErr := l.settle(l.root, files); settled && settleErr == nil {
+			_, err = l.git("-c", "core.editor=true", "rebase", "--continue")
+			continue
+		}
 		if _, abortErr := l.git("rebase", "--abort"); abortErr != nil {
 			return fmt.Errorf("rebase failed and could not be aborted: %v (after: %w)", abortErr, err)
 		}
@@ -290,6 +295,16 @@ func (l *lander) rebase(onto string) error {
 			l.Remote, l.Main, strings.Join(files, ", "), l.Remote, l.Main)
 	}
 	return nil
+}
+
+// settle resolves a stopped merge or rebase in dir whose conflicts are only
+// the release's version lines (versions.go), and says so.
+func (l *lander) settle(dir string, files []string) (bool, error) {
+	settled, err := settleVersions(dir, files)
+	if settled && err == nil {
+		l.logf("%s/%s changed only the version in %s; kept that version beside this change", l.Remote, l.Main, strings.Join(files, ", "))
+	}
+	return settled, err
 }
 
 func (l *lander) landBranch(branch string) error {
@@ -386,12 +401,22 @@ func (l *lander) mergeAndPush(branch, base string, attempt int) (merged string, 
 	}
 	if _, err := git.Output(dir, "merge", "--quiet", "--no-ff", "--no-edit", branch); err != nil {
 		files, _ := git.OutputNUL(dir, "diff", "--name-only", "--diff-filter=U", "-z")
-		_, _ = git.Output(dir, "merge", "--abort")
-		if len(files) == 0 {
-			return "", false, fmt.Errorf("merging %s onto %s/%s failed: %w", branch, l.Remote, l.Main, err)
+		settled, settleErr := l.settle(dir, files)
+		if settled && settleErr == nil {
+			// The message git prepared lists the conflicts as comments; strip them.
+			_, settleErr = git.Output(dir, "commit", "--quiet", "--no-edit", "--cleanup=strip")
 		}
-		return "", false, fmt.Errorf("%s does not merge cleanly into %s/%s; conflicts in %s. Rebase %s onto %s/%s, resolve, and land again",
-			branch, l.Remote, l.Main, strings.Join(files, ", "), branch, l.Remote, l.Main)
+		if !settled || settleErr != nil {
+			_, _ = git.Output(dir, "merge", "--abort")
+			switch {
+			case settleErr != nil:
+				return "", false, fmt.Errorf("settling the version lines of %s on %s/%s failed: %w", branch, l.Remote, l.Main, settleErr)
+			case len(files) == 0:
+				return "", false, fmt.Errorf("merging %s onto %s/%s failed: %w", branch, l.Remote, l.Main, err)
+			}
+			return "", false, fmt.Errorf("%s does not merge cleanly into %s/%s; conflicts in %s. Rebase %s onto %s/%s, resolve, and land again",
+				branch, l.Remote, l.Main, strings.Join(files, ", "), branch, l.Remote, l.Main)
+		}
 	}
 	merged, err = git.Output(dir, "rev-parse", "HEAD")
 	if err != nil {

@@ -24,18 +24,22 @@ func Update(repoRoot string, pkg *config.Package, file config.ExtraFile, newVers
 		return fmt.Errorf("extra file %s: %w", rel, err)
 	}
 
-	var updated string
-	switch file.Kind {
-	case config.ExtraFileGeneric:
-		updated, err = UpdateGeneric(string(data), newVersion)
-	case config.ExtraFileJSON:
-		updated, err = UpdateJSON(string(data), file.JSONPath, newVersion)
-	default:
-		err = fmt.Errorf("unsupported extra-file type %q", file.Kind)
-	}
+	updated, err := Apply(string(data), file, newVersion)
 	if err != nil {
 		return fmt.Errorf("extra file %s: %w", rel, err)
 	}
 
 	return os.WriteFile(path, []byte(updated), info.Mode().Perm())
+}
+
+// Apply writes newVersion into the content of one extra file, the way its
+// kind carries the version, and changes nothing else.
+func Apply(content string, file config.ExtraFile, newVersion string) (string, error) {
+	switch file.Kind {
+	case config.ExtraFileGeneric:
+		return UpdateGeneric(content, newVersion)
+	case config.ExtraFileJSON:
+		return UpdateJSON(content, file.JSONPath, newVersion)
+	}
+	return "", fmt.Errorf("unsupported extra-file type %q", file.Kind)
 }

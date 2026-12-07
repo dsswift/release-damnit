@@ -217,16 +217,23 @@ var keyPattern = regexp.MustCompile(`[A-Za-z][A-Za-z0-9]*-[0-9]+`)
 // header or the body. A "Work:" line must still name only keys of the
 // repo's kinds, since it says nothing else.
 func checkWork(t Tracking, message string) []string {
-	if !t.On() {
+	if !t.Named() {
 		return nil
 	}
 	paragraphs := bodyParagraphs(message)
-	var problems []string
-	named := false
+	var problems, named, meets []string
+	saidMeets := false
 	for _, p := range paragraphs {
 		for _, line := range p {
-			if len(t.keysIn(line)) > 0 {
-				named = true
+			if value, ok := meetsValue(line); ok {
+				saidMeets = true
+				meets = append(meets, splitList(value)...)
+				continue
+			}
+			for _, key := range t.keysIn(line) {
+				if !contains(named, key) {
+					named = append(named, key)
+				}
 			}
 		}
 		for _, value := range workValues(p) {
@@ -237,9 +244,15 @@ func checkWork(t Tracking, message string) []string {
 			}
 		}
 	}
-	if !named && len(problems) == 0 {
+	if t.On() && len(named) == 0 && len(problems) == 0 {
 		ex := t.example()
 		return []string{fmt.Sprintf("no item named; name the %s item this commit is part of, in any form: \"Work: %s\", \"#%s\", \"Fixes %s\", or a bare %s (%s)", t.kindNames(), ex, ex, ex, ex, VantageFile)}
+	}
+	switch {
+	case len(named) > 0 && !saidMeets:
+		problems = append(problems, fmt.Sprintf("names %s and not the lines it meets; add \"Meets: %s#1\" for each line of its Done when this commit meets, or \"Meets: none\"", strings.Join(named, ", "), named[0]))
+	case saidMeets:
+		problems = append(problems, meetsProblems(meets, named)...)
 	}
 	return problems
 }
@@ -276,17 +289,17 @@ func (t Tracking) itemProblem(item string) string {
 	if m == nil {
 		return fmt.Sprintf("%q is not an item key like %q; name one or more, comma separated", item, t.example())
 	}
-	if t.On() && !contains(t.kinds(), m[1]) {
+	if t.Named() && !contains(t.kinds(), m[1]) {
 		return fmt.Sprintf("%s is of kind %s; name the %s item this commit is part of (%s)", item, m[1], t.kindNames(), VantageFile)
 	}
 	return ""
 }
 
 func (t Tracking) example() string {
-	if !t.On() {
+	if !t.Named() {
 		return "KIND-15"
 	}
-	return t.Kind + "-15"
+	return t.kinds()[0] + "-15"
 }
 
 func (t Tracking) kindNames() string { return strings.Join(t.kinds(), " or ") }

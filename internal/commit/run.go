@@ -42,6 +42,11 @@ type Options struct {
 	// A repo whose vantage.yaml names a work kind requires it.
 	Work []string
 
+	// Meets names the Done when lines every commit meets, as a "Meets:"
+	// trailer (KIND-15#2), or "none". A repo whose vantage.yaml names a kind
+	// requires it beside Work.
+	Meets []string
+
 	// Planner writes the plan.
 	Planner Planner
 
@@ -68,11 +73,13 @@ func Run(ctx context.Context, opts Options) error {
 	var trailer string
 	switch {
 	case len(opts.Work) > 0:
-		if trailer, err = rules.Work.Trailer(opts.Work); err != nil {
-			return fmt.Errorf("--work: %w", err)
+		if trailer, err = rules.Work.Trailer(opts.Work, opts.Meets); err != nil {
+			return fmt.Errorf("--work, --meets: %w", err)
 		}
 	case rules.Work.On():
-		return fmt.Errorf("this repo tracks work in %s; pass --work %s naming the item these commits are part of", commitcheck.VantageFile, rules.Work.Kind+"-15")
+		return fmt.Errorf("this repo tracks work in %s; pass --work %s naming the item these commits are part of, and --meets with the lines they meet", commitcheck.VantageFile, rules.Work.Kind+"-15")
+	case len(opts.Meets) > 0:
+		return errors.New("--meets names lines of the items --work names; pass --work too")
 	}
 	changes, err := pending(root, opts.Staged)
 	if err != nil {

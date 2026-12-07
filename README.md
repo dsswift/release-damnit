@@ -150,12 +150,18 @@ Work: APPW-15
 - A key counts only as a whole word of one of the repo's kinds. `SHA-256`, `XAPPW-15`, and `APPW-15-2` name nothing.
 - A `Work:` line must name only items of the repo's kinds. Name several comma separated (`Work: APPW-15, APP-4`) or on several lines.
 - Only the top-level `work:` and `roadmap:` keys are read. A `# comment` after a value is dropped.
-- With no `vantage.yaml`, or one with no `work:` key, the rule is off. Naming only `roadmap:` does not turn it on.
+- With no `vantage.yaml`, or one with no `work:` key, a commit need not name an item. Naming only `roadmap:` does not make naming one required.
+- A commit that names an item of either kind says which lines of the item's Done when it meets, in a `Meets:` trailer: each line as the key, `#`, and its place in the list, from 1 (`Meets: APPW-15#2, APPW-15#3`), or `Meets: none`. This holds where `vantage.yaml` names `work:`, `roadmap:`, or both. A `Meets:` line may name only items the commit names. Vantage ticks each named line with the commit as its evidence.
 - Commits that skip the check (merges, reverts, fixups, release commits) skip this rule too.
 
 ```text
 $ git commit -m "feat(web): add the login page"
 release-damnit check-commit: no item named; name the APPW or APP item this commit is part of, in any form: "Work: APPW-15", "#APPW-15", "Fixes APPW-15", or a bare APPW-15 (vantage.yaml)
+```
+
+```text
+$ git commit -m "feat(web): add the login page" -m "Work: APPW-15"
+release-damnit check-commit: names APPW-15 and not the lines it meets; add "Meets: APPW-15#1" for each line of its Done when this commit meets, or "Meets: none"
 ```
 
 ```text
@@ -180,7 +186,7 @@ release-damnit commit             # plan, confirm, commit
 release-damnit commit --dry-run   # show the plan only
 release-damnit commit --staged    # plan only what is staged
 release-damnit commit --yes       # commit without asking
-release-damnit commit --work APPW-15   # end every commit with this Work trailer
+release-damnit commit --work APPW-15 --meets APPW-15#2   # end every commit with these trailers
 ```
 
 `commit` takes every modified, deleted, renamed and untracked (not ignored) file, or only the staged ones with `--staged`. It splits them by package with the same config the commit check reads, then asks Claude to group each package's files into commits and write the messages. The reply is checked before anything is committed: every file is in exactly one commit, each commit touches one package, and each message passes the [commit rules](#commit-rules). A plan that fails is sent back once with the problems; a second failure stops with nothing committed.
@@ -189,7 +195,7 @@ It shows the plan and asks before committing. Each commit is a plain `git commit
 
 Files that may hold secrets are skipped and listed, and never read or sent: `appsettings.json`, `local.settings.json`, `docker-compose.yml`, `.env`, `.env.*`, `credentials.json`. Commit their non-secret parts by hand.
 
-In a repo that [tracks work](#work-items), `--work` is required. It names the items the commits are part of (repeat it, or comma separate), and each commit ends with that `Work:` trailer.
+In a repo that [tracks work](#work-items), `--work` is required. It names the items the commits are part of (repeat it, or comma separate), and each commit ends with that `Work:` trailer. `--meets` goes with it where `vantage.yaml` names a kind: the Done when lines the commits meet (`APPW-15#2`), or `none`, written as a `Meets:` trailer.
 
 It runs the `claude` CLI (Claude Code) in print mode with structured output. `--model` picks the model (default `haiku`). There is no other configuration.
 

@@ -211,7 +211,7 @@ func TestCheckRange_Work(t *testing.T) {
 	base := run(t, dir, "rev-parse", "HEAD")
 
 	write(t, dir, "apps/web/a.txt", "1\n")
-	run(t, dir, "commit", "-qam", "feat(web): good\n\nWork: APPW-15")
+	run(t, dir, "commit", "-qam", "feat(web): good\n\nWork: APPW-15\nMeets: APPW-15#1")
 	write(t, dir, "apps/web/a.txt", "2\n")
 	run(t, dir, "commit", "-qam", "fix(web): no trailer")
 	run(t, dir, "checkout", "-qb", "side", base)
@@ -237,10 +237,13 @@ func TestCheckRange_Work(t *testing.T) {
 
 	write(t, dir, "apps/web/a.txt", "3\n")
 	run(t, dir, "add", "-A")
-	if r := checkStaged(t, dir, "fix(web): staged\n\nWork: APPW-16\n"); !r.OK() {
+	if r := checkStaged(t, dir, "fix(web): staged\n\nWork: APPW-16\nMeets: none\n"); !r.OK() {
 		t.Errorf("staged with a trailer: problems = %q", r.Problems)
 	}
 	if r := checkStaged(t, dir, "fix(web): staged\n"); r.OK() {
 		t.Error("staged with no trailer passed")
+	}
+	if r := checkStaged(t, dir, "fix(web): staged\n\nWork: APPW-16\n"); r.OK() {
+		t.Error("staged with no Meets passed")
 	}
 }

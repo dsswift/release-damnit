@@ -16,7 +16,8 @@ const VantageFile = "vantage.yaml"
 
 // Tracking is a repo's per-commit work tracking. When Kind is set, every
 // commit names the item it is part of in a "Work:" trailer: an item of Kind,
-// or of Roadmap when the repo names one.
+// or of Roadmap when the repo names one. When either is set, a commit that
+// names one of their items says which lines of its Done when it meets.
 type Tracking struct {
 	Kind    string
 	Roadmap string
@@ -25,18 +26,27 @@ type Tracking struct {
 // On reports whether the repo tracks work per commit.
 func (t Tracking) On() bool { return t.Kind != "" }
 
+// Named reports whether the repo names any item kind, work or roadmap.
+func (t Tracking) Named() bool { return t.Kind != "" || t.Roadmap != "" }
+
 // kinds are the item kinds a Work trailer may name.
 func (t Tracking) kinds() []string {
-	if t.Roadmap == "" || t.Roadmap == t.Kind {
-		return []string{t.Kind}
+	var kinds []string
+	if t.Kind != "" {
+		kinds = append(kinds, t.Kind)
 	}
-	return []string{t.Kind, t.Roadmap}
+	if t.Roadmap != "" && t.Roadmap != t.Kind {
+		kinds = append(kinds, t.Roadmap)
+	}
+	return kinds
 }
 
 // Trailer returns the paragraph that names items in a commit message,
 // starting with the blank line that sets it apart. Each item must be a key
-// like KIND-15, and one of the repo's kinds when it tracks work.
-func (t Tracking) Trailer(items []string) (string, error) {
+// like KIND-15, and one of the repo's kinds when it names any. meets is the
+// "Meets:" line's lines (KIND-15#2) or "none"; the repo's rule needs it when
+// it names a kind.
+func (t Tracking) Trailer(items, meets []string) (string, error) {
 	if len(items) == 0 {
 		return "", errors.New("no work items given")
 	}
@@ -45,7 +55,17 @@ func (t Tracking) Trailer(items []string) (string, error) {
 			return "", errors.New(p)
 		}
 	}
-	return "\n\nWork: " + strings.Join(items, ", "), nil
+	trailer := "\n\nWork: " + strings.Join(items, ", ")
+	if len(meets) == 0 {
+		if t.Named() {
+			return "", fmt.Errorf("say which lines of its Done when the work meets: --meets %s#1, or --meets none", items[0])
+		}
+		return trailer, nil
+	}
+	if p := meetsProblems(meets, items); len(p) > 0 {
+		return "", errors.New(p[0])
+	}
+	return trailer + "\nMeets: " + strings.Join(meets, ", "), nil
 }
 
 var kindPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
@@ -81,7 +101,7 @@ func ReadTracking(root string) (Tracking, error) {
 	if err := scanner.Err(); err != nil {
 		return Tracking{}, fmt.Errorf("read %s: %w", VantageFile, err)
 	}
-	if !t.On() {
+	if !t.Named() {
 		return Tracking{}, nil
 	}
 	return t, nil

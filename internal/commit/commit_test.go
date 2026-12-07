@@ -405,10 +405,17 @@ func TestRunWorkTrailer(t *testing.T) {
 		t.Fatalf("--work of another kind: err = %v", err)
 	}
 
-	if err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out, Work: []string{"APPW-15", "APP-4"}}); err != nil {
+	if err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out, Work: []string{"APPW-15"}}); err == nil || !strings.Contains(err.Error(), "--meets APPW-15#1, or --meets none") {
+		t.Fatalf("--work with no --meets: err = %v", err)
+	}
+	if err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out, Work: []string{"APPW-15"}, Meets: []string{"APP-4#1"}}); err == nil || !strings.Contains(err.Error(), "which this commit does not name") {
+		t.Fatalf("--meets of an item --work lacks: err = %v", err)
+	}
+
+	if err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out, Work: []string{"APPW-15", "APP-4"}, Meets: []string{"APPW-15#2"}}); err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
-	if got := gitT(t, dir, "log", "-1", "--format=%B"); got != "fix(web): export x\n\nWork: APPW-15, APP-4" {
+	if got := gitT(t, dir, "log", "-1", "--format=%B"); got != "fix(web): export x\n\nWork: APPW-15, APP-4\nMeets: APPW-15#2" {
 		t.Errorf("message = %q", got)
 	}
 }

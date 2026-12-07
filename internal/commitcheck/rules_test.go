@@ -134,6 +134,8 @@ func TestCheck_Work(t *testing.T) {
 	tracked.Work = Tracking{Kind: "APPW", Roadmap: "APP"}
 	workOnly := RulesFor(nil)
 	workOnly.Work = Tracking{Kind: "APPW"}
+	roadmapOnly := RulesFor(nil)
+	roadmapOnly.Work = Tracking{Roadmap: "APP"}
 
 	tests := []struct {
 		name    string
@@ -144,24 +146,24 @@ func TestCheck_Work(t *testing.T) {
 	}{
 		{name: "off: no trailer passes", rules: RulesFor(nil), message: "feat: add a page\n"},
 		{name: "off: any trailer passes", rules: RulesFor(nil), message: "feat: add a page\n\nWork: whatever\n"},
-		{name: "work item", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\n"},
-		{name: "roadmap item", rules: tracked, message: "feat: add a page\n\nWork: APP-4\n"},
-		{name: "among other trailers", rules: tracked, message: "feat: add a page\n\nBody text.\n\nWork: APPW-15\nCo-Authored-By: A User <user@example.com>\n"},
-		{name: "key in any case", rules: tracked, message: "feat: add a page\n\nwork: APPW-15\n"},
-		{name: "comma separated", rules: tracked, message: "feat: add a page\n\nWork: APPW-15, APP-4,APPW-16\n"},
-		{name: "several lines", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nWork: APPW-16\n"},
-		{name: "trailer above the last paragraph", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\n\nCo-Authored-By: A User <user@example.com>\n"},
-		{name: "hash key in the header", rules: tracked, message: "feat: add a page for #APPW-15\n"},
-		{name: "bare key in the header", rules: tracked, message: "fix: crash on save in APPW-15\n"},
-		{name: "closing word in the body", rules: tracked, message: "feat: add a page\n\nFixes APPW-15.\n"},
-		{name: "gitlab closing word", rules: tracked, message: "feat: add a page\n\nImplementing APP-4\n"},
-		{name: "linear mention", rules: tracked, message: "feat: add a page\n\nPart of APP-4\n"},
-		{name: "jira done", rules: tracked, message: "feat: add a page\n\nAPPW-15 #done\n"},
-		{name: "key in brackets", rules: tracked, message: "feat: add a page [APPW-15]\n"},
+		{name: "work item", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\n\nMeets: none\n"},
+		{name: "roadmap item", rules: tracked, message: "feat: add a page\n\nWork: APP-4\n\nMeets: none\n"},
+		{name: "among other trailers", rules: tracked, message: "feat: add a page\n\nBody text.\n\nWork: APPW-15\nCo-Authored-By: A User <user@example.com>\n\nMeets: none\n"},
+		{name: "key in any case", rules: tracked, message: "feat: add a page\n\nwork: APPW-15\n\nMeets: none\n"},
+		{name: "comma separated", rules: tracked, message: "feat: add a page\n\nWork: APPW-15, APP-4,APPW-16\n\nMeets: none\n"},
+		{name: "several lines", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nWork: APPW-16\n\nMeets: none\n"},
+		{name: "trailer above the last paragraph", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\n\nCo-Authored-By: A User <user@example.com>\n\nMeets: none\n"},
+		{name: "hash key in the header", rules: tracked, message: "feat: add a page for #APPW-15\n\nMeets: none\n"},
+		{name: "bare key in the header", rules: tracked, message: "fix: crash on save in APPW-15\n\nMeets: none\n"},
+		{name: "closing word in the body", rules: tracked, message: "feat: add a page\n\nFixes APPW-15.\n\nMeets: none\n"},
+		{name: "gitlab closing word", rules: tracked, message: "feat: add a page\n\nImplementing APP-4\n\nMeets: none\n"},
+		{name: "linear mention", rules: tracked, message: "feat: add a page\n\nPart of APP-4\n\nMeets: none\n"},
+		{name: "jira done", rules: tracked, message: "feat: add a page\n\nAPPW-15 #done\n\nMeets: none\n"},
+		{name: "key in brackets", rules: tracked, message: "feat: add a page [APPW-15]\n\nMeets: none\n"},
 		{name: "another kind's bare key names nothing", rules: tracked, message: "feat: hash with SHA-256 for WEB-3\n", want: []string{`no item named`}},
 		{name: "a key inside a longer word names nothing", rules: tracked, message: "feat: add XAPPW-15 and APPW-15x\n", want: []string{`no item named`}},
 		{name: "a version is no key", rules: tracked, message: "feat: bump APPW-15-2\n", want: []string{`no item named`}},
-		{name: "comments and scissors ignored", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\n# Please enter the commit message\n# ------------------------ >8 ------------------------\n\nWork: nope\n"},
+		{name: "comments and scissors ignored", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: none\n# Please enter the commit message\n# ------------------------ >8 ------------------------\n\nWork: nope\n"},
 
 		{name: "missing", rules: tracked, message: "feat: add a page\n\nSome body.\n", want: []string{`no item named; name the APPW or APP item this commit is part of, in any form: "Work: APPW-15", "#APPW-15", "Fixes APPW-15", or a bare APPW-15 (vantage.yaml)`}},
 		{name: "header only", rules: tracked, message: "feat: add a page\n", want: []string{`no item named`}},
@@ -171,10 +173,21 @@ func TestCheck_Work(t *testing.T) {
 		{name: "kind is case sensitive", rules: tracked, message: "feat: add a page\n\nWork: appw-15\n", want: []string{"is of kind appw"}},
 		{name: "no number", rules: tracked, message: "feat: add a page\n\nWork: APPW15\n", want: []string{`"APPW15" is not an item key like "APPW-15"`}},
 		{name: "empty", rules: tracked, message: "feat: add a page\n\nWork:\n", want: []string{`"" is not an item key`}},
-		{name: "a url", rules: tracked, message: "feat: add a page\n\nWork: https://hub.example.com/APPW-15\n", want: []string{"is not an item key"}},
-		{name: "one bad item among good", rules: tracked, message: "feat: add a page\n\nWork: APPW-15, WEB-3\n", want: []string{"WEB-3 is of kind WEB"}},
+		{name: "a url", rules: tracked, message: "feat: add a page\n\nWork: https://hub.example.com/APPW-15\n\nMeets: none\n", want: []string{"is not an item key"}},
+		{name: "one bad item among good", rules: tracked, message: "feat: add a page\n\nWork: APPW-15, WEB-3\n\nMeets: none\n", want: []string{"WEB-3 is of kind WEB"}},
 		{name: "every bad item", rules: tracked, message: "feat: add a page\n\nWork: WEB-3\nWork: APPW\n", want: []string{"WEB-3 is of kind WEB", `"APPW" is not an item key`}},
 		{name: "a bad header still checks work", rules: tracked, message: "Add a page\n", want: []string{"must look like", `no item named`}},
+		{name: "meets a line", rules: tracked, message: "feat: add a page\n\nWork: APPW-15, APP-4\nMeets: APPW-15#1, APP-4#2\n"},
+		{name: "meets key in any case", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nmeets: APPW-15#3\n"},
+		{name: "roadmap alone: a named item needs Meets", rules: roadmapOnly, message: "feat: add a page\n\nWork: APP-4\n", want: []string{`names APP-4 and not the lines it meets; add "Meets: APP-4#1"`}},
+		{name: "roadmap alone: naming nothing passes", rules: roadmapOnly, message: "feat: add a page\n"},
+		{name: "roadmap alone: Meets none passes", rules: roadmapOnly, message: "feat: add a page for APP-4\n\nMeets: none\n"},
+		{name: "no Meets", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\n", want: []string{`names APPW-15 and not the lines it meets`}},
+		{name: "Meets an item it does not name", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: APPW-16#1\n", want: []string{`Meets APPW-16#1 names APPW-16, which this commit does not name`}},
+		{name: "Meets not a line", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: APPW-15\n", want: []string{`is not a line like`}},
+		{name: "Meets from 1", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: APPW-15#0\n", want: []string{`counts lines from 1`}},
+		{name: "Meets empty", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets:\n", want: []string{`"Meets:" is empty`}},
+		{name: "none stands alone", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: none, APPW-15#1\n", want: []string{`stands alone`}},
 		{name: "merge skipped", rules: tracked, message: "Merge branch 'x'\n"},
 		{name: "release commit skipped", rules: tracked, message: "chore: release v1.2.0 [skip ci]\n"},
 	}
@@ -196,19 +209,28 @@ func TestCheck_Work(t *testing.T) {
 
 func TestTracking_Trailer(t *testing.T) {
 	tracked := Tracking{Kind: "APPW", Roadmap: "APP"}
-	if got, err := tracked.Trailer([]string{"APPW-15", "APP-4"}); err != nil || got != "\n\nWork: APPW-15, APP-4" {
+	if got, err := tracked.Trailer([]string{"APPW-15", "APP-4"}, []string{"APPW-15#2", "APP-4#1"}); err != nil || got != "\n\nWork: APPW-15, APP-4\nMeets: APPW-15#2, APP-4#1" {
 		t.Errorf("Trailer = %q, %v", got, err)
 	}
-	if _, err := tracked.Trailer([]string{"WEB-3"}); err == nil || !strings.Contains(err.Error(), "is of kind WEB") {
+	if got, err := tracked.Trailer([]string{"APPW-15"}, []string{"none"}); err != nil || got != "\n\nWork: APPW-15\nMeets: none" {
+		t.Errorf("Trailer none = %q, %v", got, err)
+	}
+	if _, err := tracked.Trailer([]string{"APPW-15"}, nil); err == nil || !strings.Contains(err.Error(), "--meets APPW-15#1, or --meets none") {
+		t.Errorf("no meets: err = %v", err)
+	}
+	if _, err := tracked.Trailer([]string{"APPW-15"}, []string{"APP-4#1"}); err == nil || !strings.Contains(err.Error(), "does not name") {
+		t.Errorf("meets another item: err = %v", err)
+	}
+	if _, err := tracked.Trailer([]string{"WEB-3"}, []string{"none"}); err == nil || !strings.Contains(err.Error(), "is of kind WEB") {
 		t.Errorf("another kind: err = %v", err)
 	}
-	if _, err := tracked.Trailer(nil); err == nil {
+	if _, err := tracked.Trailer(nil, nil); err == nil {
 		t.Error("no items gave no error")
 	}
-	if got, err := (Tracking{}).Trailer([]string{"WEB-3"}); err != nil || got != "\n\nWork: WEB-3" {
+	if got, err := (Tracking{}).Trailer([]string{"WEB-3"}, nil); err != nil || got != "\n\nWork: WEB-3" {
 		t.Errorf("off: Trailer = %q, %v", got, err)
 	}
-	if _, err := (Tracking{}).Trailer([]string{"WEB3"}); err == nil {
+	if _, err := (Tracking{}).Trailer([]string{"WEB3"}, nil); err == nil {
 		t.Error("off: a malformed item gave no error")
 	}
 }
@@ -224,9 +246,9 @@ func TestReadTracking(t *testing.T) {
 		{name: "work and roadmap", file: "hub: https://hub.example.com\nworkspace: app\nroadmap: APP\nwork: APPW\nwatch: [src/]\n", want: Tracking{Kind: "APPW", Roadmap: "APP"}},
 		{name: "comments stripped", file: "# the program's pointer\nroadmap: APPR          # the kind its roadmap items are\nwork: APPW # its work items\n", want: Tracking{Kind: "APPW", Roadmap: "APPR"}},
 		{name: "quoted", file: "work: \"APPW\"\nroadmap: 'APP'\n", want: Tracking{Kind: "APPW", Roadmap: "APP"}},
-		{name: "roadmap alone is off", file: "roadmap: APP\n"},
+		{name: "roadmap alone", file: "roadmap: APP\n", want: Tracking{Roadmap: "APP"}},
 		{name: "indented keys ignored", file: "diagrams:\n  work: APPW\n  roadmap: APP\n"},
-		{name: "empty work is off", file: "work:\nroadmap: APP\n"},
+		{name: "empty work keeps the roadmap", file: "work:\nroadmap: APP\n", want: Tracking{Roadmap: "APP"}},
 		{name: "digits in a kind", file: "work: APP2W\n", want: Tracking{Kind: "APP2W"}},
 		{name: "not a kind", file: "work: APP W\n", wantErr: `work "APP W" must be a kind key`},
 		{name: "a list is not a kind", file: "work: [APPW]\n", wantErr: "must be a kind key"},

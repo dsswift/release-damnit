@@ -120,10 +120,20 @@ func (l *lander) resolveSigner() error {
 	return nil
 }
 
-// runCheck runs check with sh in dir, its output going to out. Git's own
-// variables are dropped, so a check that runs git acts on dir.
+// checkNiceness is how far below the person at the machine a check runs.
+// A check is batch work: it takes every idle core, and yields them to
+// whatever the person is doing.
+const checkNiceness = "10"
+
+// runCheck runs check with sh in dir, at background priority where nice
+// exists, its output going to out. Git's own variables are dropped, so a
+// check that runs git acts on dir.
 func runCheck(dir, check string, out io.Writer) error {
-	cmd := exec.Command("sh", "-c", check)
+	name, args := "sh", []string{"-c", check}
+	if nice, err := exec.LookPath("nice"); err == nil {
+		name, args = nice, append([]string{"-n", checkNiceness, "sh"}, args...)
+	}
+	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
 	cmd.Stdout = out
 	cmd.Stderr = out

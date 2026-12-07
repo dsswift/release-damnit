@@ -212,6 +212,8 @@ On main, land fetches, rebases the local commits onto the remote main, runs the 
 
 When the push is rejected because main moved on the remote (a CI version commit, someone else's landing), land starts over on the new main. When the push is refused and main did not move, land stops and points you at the hook or server output. Land never force pushes and never skips hooks. When main is checked out with uncommitted changes to tracked files, often someone else's work in progress in a shared checkout, land does not rebase main in place. It lands main's commits as one `--no-ff` merge built in a temporary worktree, then fast-forwards main to it, carrying those changes forward. Land refuses uncommitted changes only on the branch it is landing, and on a branch it refuses a local main that is not checked out and holds commits that are neither on the remote nor copies of the branch's commits. A checked-out main with such commits is left for its own landing, with a note.
 
+The check, in `land` and in `check`, runs at background priority (`nice -n 10`) wherever `nice` exists. A check is batch work: it uses every idle core, and yields them to whatever the person at the machine is doing. Several agents landing at once never crowd out the person's own apps.
+
 ### The landing proof
 
 Testing happens where the change lands, before it lands. CI runs no tests, yet nobody can skip them: every landing leaves a signed proof that the check passed, and the release pipeline refuses a commit without one.

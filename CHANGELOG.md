@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.19.0](https://github.com/dsswift/release-damnit/compare/v1.18.0...v1.19.0) (2026-12-07)
+
+### Features
+
+* run the check at background priority ([b111683](https://github.com/dsswift/release-damnit/commit/b111683504b2d4647c77388a21897faa81de28f6))
+
 ## [1.18.0](https://github.com/dsswift/release-damnit/compare/v1.17.0...v1.18.0) (2026-12-07)
 
 ### Features

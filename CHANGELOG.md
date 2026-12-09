@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.20.0](https://github.com/dsswift/release-damnit/compare/v1.19.0...v1.20.0) (2026-12-09)
+
+### Features
+
+* vantage.yaml names a kind by its address ([615d123](https://github.com/dsswift/release-damnit/commit/615d123ac646e3cbe1a75b35d8c3f1fd08f35d30))
+
 ## [1.19.0](https://github.com/dsswift/release-damnit/compare/v1.18.0...v1.19.0) (2026-12-07)
 
 ### Features

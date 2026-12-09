@@ -149,6 +149,7 @@ Work: APPW-15
 - A `Work:` trailer, `#APPW-15`, a bare `APPW-15`, a forge's closing words (`Fixes`, `Closes`, `Resolves`, `Implements`, and their other forms), Jira's `APPW-15 #done`, and Linear's `Part of APP-4` all count.
 - A key counts only as a whole word of one of the repo's kinds. `SHA-256`, `XAPPW-15`, and `APPW-15-2` name nothing.
 - A `Work:` line must name only items of the repo's kinds. Name several comma separated (`Work: APPW-15, APP-4`) or on several lines.
+- Each value is a kind's key code (`APPW`), or a kind's address in a Vantage hub (`shop/work`, or its list `shop/work/work`). A Vantage space keys all its work with one code, which its owner may rename, so an address says nothing of the code: where either value is an address, a key of any upper-case code counts (`SHOP-15`, `STORE-15`), and the hub says which keys are the space's items.
 - Only the top-level `work:` and `roadmap:` keys are read. A `# comment` after a value is dropped.
 - With no `vantage.yaml`, or one with no `work:` key, a commit need not name an item. Naming only `roadmap:` does not make naming one required.
 - A commit that names an item of either kind says which lines of the item's Done when it meets, in a `Meets:` trailer: each line as the key, `#`, and its place in the list, from 1 (`Meets: APPW-15#2, APPW-15#3`), or `Meets: none`. This holds where `vantage.yaml` names `work:`, `roadmap:`, or both. A `Meets:` line may name only items the commit names. Vantage ticks each named line with the commit as its evidence.

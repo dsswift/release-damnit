@@ -18,6 +18,12 @@ const VantageFile = "vantage.yaml"
 // commit names the item it is part of in a "Work:" trailer: an item of Kind,
 // or of Roadmap when the repo names one. When either is set, a commit that
 // names one of their items says which lines of its Done when it meets.
+//
+// Each is a kind's key code (APPW), or a kind's address in a Vantage hub
+// (shop/work, or its list shop/work/work). A space there keys all its work
+// with one code, which its owner may rename, so an address says nothing of
+// the code: where either names an address, any key counts, and the hub
+// says which are the space's items.
 type Tracking struct {
 	Kind    string
 	Roadmap string
@@ -29,7 +35,7 @@ func (t Tracking) On() bool { return t.Kind != "" }
 // Named reports whether the repo names any item kind, work or roadmap.
 func (t Tracking) Named() bool { return t.Kind != "" || t.Roadmap != "" }
 
-// kinds are the item kinds a Work trailer may name.
+// kinds are the item kinds a Work trailer may name, as vantage.yaml names them.
 func (t Tracking) kinds() []string {
 	var kinds []string
 	if t.Kind != "" {
@@ -39,6 +45,20 @@ func (t Tracking) kinds() []string {
 		kinds = append(kinds, t.Roadmap)
 	}
 	return kinds
+}
+
+// addressed reports whether vantage.yaml names a kind by its address.
+func (t Tracking) addressed() bool {
+	return strings.Contains(t.Kind, "/") || strings.Contains(t.Roadmap, "/")
+}
+
+// counts reports whether a key's code names one of the repo's items: any
+// code as Vantage writes one, upper case, where vantage.yaml names an address.
+func (t Tracking) counts(code string) bool {
+	if t.addressed() {
+		return codePattern.MatchString(code)
+	}
+	return contains(t.kinds(), code)
 }
 
 // Trailer returns the paragraph that names items in a commit message,
@@ -68,7 +88,11 @@ func (t Tracking) Trailer(items, meets []string) (string, error) {
 	return trailer + "\nMeets: " + strings.Join(meets, ", "), nil
 }
 
-var kindPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
+var (
+	kindPattern    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
+	addressPattern = regexp.MustCompile(`^(?:~|[a-z0-9][a-z0-9-]*)/(?:work/)?[a-z0-9][a-z0-9-]*$`)
+	codePattern    = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,11}$`)
+)
 
 // ReadTracking reads the work tracking from root's vantage.yaml. A repo with
 // no such file, or one that names no work kind, does not track work.
@@ -89,8 +113,8 @@ func ReadTracking(root string) (Tracking, error) {
 		if !ok || (key != "work" && key != "roadmap") || value == "" {
 			continue
 		}
-		if !kindPattern.MatchString(value) {
-			return Tracking{}, fmt.Errorf("%s: %s %q must be a kind key, letters then letters or digits", VantageFile, key, value)
+		if !kindPattern.MatchString(value) && !addressPattern.MatchString(value) {
+			return Tracking{}, fmt.Errorf("%s: %s %q must be a kind key, letters then letters or digits, or a kind's address, space/kind", VantageFile, key, value)
 		}
 		if key == "work" {
 			t.Kind = value

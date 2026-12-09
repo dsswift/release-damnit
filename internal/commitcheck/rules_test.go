@@ -136,6 +136,8 @@ func TestCheck_Work(t *testing.T) {
 	workOnly.Work = Tracking{Kind: "APPW"}
 	roadmapOnly := RulesFor(nil)
 	roadmapOnly.Work = Tracking{Roadmap: "APP"}
+	addressed := RulesFor(nil)
+	addressed.Work = Tracking{Kind: "shop/work", Roadmap: "shop/plan"}
 
 	tests := []struct {
 		name    string
@@ -188,6 +190,10 @@ func TestCheck_Work(t *testing.T) {
 		{name: "Meets from 1", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: APPW-15#0\n", want: []string{`counts lines from 1`}},
 		{name: "Meets empty", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets:\n", want: []string{`"Meets:" is empty`}},
 		{name: "none stands alone", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: none, APPW-15#1\n", want: []string{`stands alone`}},
+		{name: "address: any space's key counts", rules: addressed, message: "feat: add a page\n\nWork: SHOP-15\n\nMeets: SHOP-15#1\n"},
+		{name: "address: a renamed code counts", rules: addressed, message: "fix: crash on save in STORE-15\n\nMeets: none\n"},
+		{name: "address: a lower-case word names nothing", rules: addressed, message: "feat: read utf-8 and sha-256\n", want: []string{`no item named; name the shop/work or shop/plan item`}},
+		{name: "address: a Work line needs a code", rules: addressed, message: "feat: add a page\n\nWork: shop-15\n", want: []string{"is of kind shop"}},
 		{name: "merge skipped", rules: tracked, message: "Merge branch 'x'\n"},
 		{name: "release commit skipped", rules: tracked, message: "chore: release v1.2.0 [skip ci]\n"},
 	}
@@ -250,6 +256,9 @@ func TestReadTracking(t *testing.T) {
 		{name: "indented keys ignored", file: "diagrams:\n  work: APPW\n  roadmap: APP\n"},
 		{name: "empty work keeps the roadmap", file: "work:\nroadmap: APP\n", want: Tracking{Roadmap: "APP"}},
 		{name: "digits in a kind", file: "work: APP2W\n", want: Tracking{Kind: "APP2W"}},
+		{name: "addresses", file: "roadmap: shop/plan\nwork: shop/work/work\n", want: Tracking{Kind: "shop/work/work", Roadmap: "shop/plan"}},
+		{name: "own space", file: "work: ~/work\n", want: Tracking{Kind: "~/work"}},
+		{name: "not an address", file: "work: Shop/Work\n", wantErr: "or a kind's address"},
 		{name: "not a kind", file: "work: APP W\n", wantErr: `work "APP W" must be a kind key`},
 		{name: "a list is not a kind", file: "work: [APPW]\n", wantErr: "must be a kind key"},
 	}

@@ -245,7 +245,7 @@ func checkWork(t Tracking, message string) []string {
 		}
 	}
 	if t.On() && len(named) == 0 && len(problems) == 0 {
-		ex := t.example()
+		ex := t.Example()
 		return []string{fmt.Sprintf("no item named; name the %s item this commit is part of, in any form: \"Work: %s\", \"#%s\", \"Fixes %s\", or a bare %s (%s)", t.kindNames(), ex, ex, ex, ex, VantageFile)}
 	}
 	switch {
@@ -271,7 +271,7 @@ func (t Tracking) keysIn(line string) []string {
 		}
 		key := line[loc[0]:loc[1]]
 		kind, _, _ := strings.Cut(key, "-")
-		if contains(t.kinds(), kind) {
+		if t.counts(kind) {
 			keys = append(keys, key)
 		}
 	}
@@ -287,16 +287,17 @@ func wordByte(b byte) bool {
 func (t Tracking) itemProblem(item string) string {
 	m := itemPattern.FindStringSubmatch(item)
 	if m == nil {
-		return fmt.Sprintf("%q is not an item key like %q; name one or more, comma separated", item, t.example())
+		return fmt.Sprintf("%q is not an item key like %q; name one or more, comma separated", item, t.Example())
 	}
-	if t.Named() && !contains(t.kinds(), m[1]) {
+	if t.Named() && !t.counts(m[1]) {
 		return fmt.Sprintf("%s is of kind %s; name the %s item this commit is part of (%s)", item, m[1], t.kindNames(), VantageFile)
 	}
 	return ""
 }
 
-func (t Tracking) example() string {
-	if !t.Named() {
+// Example is a key the repo's commits may name, to show in a message.
+func (t Tracking) Example() string {
+	if !t.Named() || t.addressed() {
 		return "KIND-15"
 	}
 	return t.kinds()[0] + "-15"

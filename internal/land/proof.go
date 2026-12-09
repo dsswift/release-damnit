@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 
@@ -120,19 +121,31 @@ func (l *lander) resolveSigner() error {
 	return nil
 }
 
-// checkNiceness is how far below the person at the machine a check runs.
-// A check is batch work: it takes every idle core, and yields them to
-// whatever the person is doing.
-const checkNiceness = "10"
-
-// runCheck runs check with sh in dir, at background priority where nice
-// exists, its output going to out. Git's own variables are dropped, so a
-// check that runs git acts on dir.
-func runCheck(dir, check string, out io.Writer) error {
-	name, args := "sh", []string{"-c", check}
-	if nice, err := exec.LookPath("nice"); err == nil {
-		name, args = nice, append([]string{"-n", checkNiceness, "sh"}, args...)
+// checkPriority is the command a check runs under, so that it yields to the
+// person at the machine. A check is batch work: it takes every idle core and
+// all the disk it can get, and gives both up to whatever the person is doing.
+// On macOS, nice lowers neither the scheduling priority nor the disk, so the
+// check runs at the utility service class with throttled disk reads and
+// writes, which every process it starts inherits. Elsewhere it runs under
+// nice. Where neither exists it runs as is.
+func checkPriority() []string {
+	if runtime.GOOS == "darwin" {
+		if tp, err := exec.LookPath("taskpolicy"); err == nil {
+			return []string{tp, "-c", "utility", "-d", "throttle"}
+		}
 	}
+	if nice, err := exec.LookPath("nice"); err == nil {
+		return []string{nice, "-n", "10"}
+	}
+	return nil
+}
+
+// runCheck runs check with sh in dir, below the person at the machine, its
+// output going to out. Git's own variables are dropped, so a check that runs
+// git acts on dir.
+func runCheck(dir, check string, out io.Writer) error {
+	argv := append(checkPriority(), "sh", "-c", check)
+	name, args := argv[0], argv[1:]
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
 	cmd.Stdout = out

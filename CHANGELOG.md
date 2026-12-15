@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.21.0](https://github.com/dsswift/release-damnit/compare/v1.20.1...v1.21.0) (2026-12-15)
+
+### Features
+
+* carry a passed check over a moved main ([e77a91b](https://github.com/dsswift/release-damnit/commit/e77a91b19af9098ec7939f96c75ab07a88f5e0c1))
+
+### Bug Fixes
+
+* hold the check below the person, not lander ([dbebb1b](https://github.com/dsswift/release-damnit/commit/dbebb1bed224596dad65bcd7e0a8553d6b7e0190))
+
 ## [1.20.1](https://github.com/dsswift/release-damnit/compare/v1.20.0...v1.20.1) (2026-12-09)
 
 ### Bug Fixes

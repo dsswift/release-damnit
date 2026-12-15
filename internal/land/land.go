@@ -75,6 +75,8 @@ type lander struct {
 	notesBase string                 // the remote's proof notes at the last fetch, "" for none
 	signer    *proof.Signer          // resolved at the first proof
 	proofs    map[string]proof.Proof // by tree: a tree checked once is not checked again
+	at        change                 // what this attempt lands, for a check to carry (carry.go)
+	passed    []passed               // the changes the check passed on in this landing
 }
 
 // Run lands per opts.
@@ -261,6 +263,7 @@ func (l *lander) landMain() error {
 		if err != nil {
 			return err
 		}
+		l.at = change{base: base, from: base, head: head}
 		proved, err := l.prove(head, l.root)
 		if err != nil {
 			return err
@@ -332,6 +335,11 @@ func (l *lander) landBranch(branch string) error {
 		if err := l.check(mergeBase + ".." + branch); err != nil {
 			return err
 		}
+		tip, err := l.git("rev-parse", branch)
+		if err != nil {
+			return err
+		}
+		l.at = change{base: base, from: mergeBase, head: tip}
 
 		merged, pushed, err := l.mergeAndPush(branch, base, attempt)
 		if err != nil {

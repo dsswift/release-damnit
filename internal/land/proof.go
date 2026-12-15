@@ -45,9 +45,17 @@ func (l *lander) prove(commit string, dirs ...string) (bool, error) {
 	} else if found {
 		p = kept
 		l.proofs[tree] = p
+		if err := l.remember(check); err != nil {
+			return false, err
+		}
 		l.logf("release-damnit check already passed on tree %s at %s; landing with its kept proof, the check does not run again", short(tree), p.Statement.Time.Local().Format("15:04:05"))
 	} else if l.Proven {
 		return false, fmt.Errorf("no proof for tree %s, and a proven landing never runs the check", short(tree))
+	} else if carried, found, err := l.carried(tree, check); err != nil {
+		return false, err
+	} else if found {
+		p = carried
+		l.proofs[tree] = p
 	} else {
 		if err := l.resolveSigner(); err != nil {
 			return false, err
@@ -65,6 +73,9 @@ func (l *lander) prove(commit string, dirs ...string) (bool, error) {
 			return false, err
 		}
 		l.proofs[tree] = p
+		if err := l.remember(check); err != nil {
+			return false, err
+		}
 		if err := proof.Keep(l.root, p); err != nil {
 			l.logf("warning: the proof for tree %s was not kept: %v", short(tree), err)
 		}

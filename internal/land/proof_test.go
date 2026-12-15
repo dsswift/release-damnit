@@ -138,7 +138,7 @@ func TestProof_NoSigningKeyPushesNothingAndRunsNoCheck(t *testing.T) {
 	}
 }
 
-func TestProof_RebaseAndRetryRedoesTheCheckOnTheNewTree(t *testing.T) {
+func TestProof_ARetryOverCommitsThatTouchOtherFilesCarriesTheCheck(t *testing.T) {
 	w := newProvedWorld(t, "")
 	commit(t, w.b, "b.txt", "b\n", "feat: from b")
 	commit(t, w.a, "a.txt", "a\n", "feat: from a")
@@ -148,13 +148,50 @@ func TestProof_RebaseAndRetryRedoesTheCheckOnTheNewTree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("land: %v\n%s", err, out)
 	}
-	if runs := w.checkRuns(t); len(runs) != 2 {
-		t.Errorf("the check ran %d times, want twice (the first tree, then the rebased one): %v\n%s", len(runs), runs, out)
+	if runs := w.checkRuns(t); len(runs) != 1 {
+		t.Errorf("the check ran %d times, want once: b's commit touches none of a's files: %v\n%s", len(runs), runs, out)
 	}
 	v := w.verifyRemote(t)
 	if got := run(t, w.remote, "rev-parse", "main^{tree}"); v.Proof.Statement.Tree != got {
 		t.Errorf("proof tree %s, landed tree %s", v.Proof.Statement.Tree, got)
 	}
+}
+
+func TestProof_ARetryOverCommitsThatTouchTheSameFileRedoesTheCheck(t *testing.T) {
+	w := newProvedWorld(t, "")
+	lines := "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n"
+	commit(t, w.a, "both.txt", lines, "feat: add both")
+	run(t, w.a, "push", "-q", "origin", "main")
+	run(t, w.b, "pull", "-q", "--rebase", "origin", "main")
+	commit(t, w.b, "both.txt", strings.Replace(lines, "eight", "EIGHT", 1), "feat: from b")
+	commit(t, w.a, "both.txt", strings.Replace(lines, "one", "ONE", 1), "feat: from a")
+	raceOnce(t, w.a, w.b)
+
+	out, err := land(t, w.a, Options{})
+	if err != nil {
+		t.Fatalf("land: %v\n%s", err, out)
+	}
+	if runs := w.checkRuns(t); len(runs) != 2 {
+		t.Errorf("the check ran %d times, want twice: b changed a file a touches: %v\n%s", len(runs), runs, out)
+	}
+	w.verifyRemote(t)
+}
+
+func TestProof_ABranchRetryOverCommitsThatTouchOtherFilesCarriesTheCheck(t *testing.T) {
+	w := newProvedWorld(t, "")
+	run(t, w.a, "checkout", "-q", "-b", "feature")
+	commit(t, w.a, "a.txt", "a\n", "feat: from a")
+	commit(t, w.b, "b.txt", "b\n", "feat: from b")
+	raceOnce(t, w.a, w.b)
+
+	out, err := land(t, w.a, Options{Branch: "feature"})
+	if err != nil {
+		t.Fatalf("land: %v\n%s", err, out)
+	}
+	if runs := w.checkRuns(t); len(runs) != 1 {
+		t.Errorf("the check ran %d times, want once: %v\n%s", len(runs), runs, out)
+	}
+	w.verifyRemote(t)
 }
 
 func TestProof_ARaceOnTheProofsAloneKeepsTheProof(t *testing.T) {

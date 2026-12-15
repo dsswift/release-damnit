@@ -17,7 +17,7 @@ func runLand(args []string) int {
 	fs := flag.NewFlagSet("land", flag.ContinueOnError)
 	remote := fs.String("remote", "origin", "Remote to land on")
 	mainBranch := fs.String("main", "main", "The remote's main branch")
-	attempts := fs.Int("attempts", 5, "Tries before giving up when main keeps moving")
+	attempts := fs.Int("attempts", 30, "Tries before giving up when main keeps moving")
 	proven := fs.Bool("proven", false, "Run no check: land main's commits only with the valid proof HEAD carries (release-damnit attest), and exit 3 if main moved")
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), `Usage: release-damnit land [options] [branch]

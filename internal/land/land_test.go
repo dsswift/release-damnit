@@ -532,3 +532,29 @@ func TestLand_RefusesMainAsTheBranch(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestLand_ACopyAKilledLandingLeftIsRemovedByTheNext(t *testing.T) {
+	w := newWorld(t)
+	tempDir := t.TempDir()
+	live, err := newCopy(tempDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dead, err := newCopy(tempDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, w.a, "worktree", "add", "--quiet", "--detach", dead.dir, "HEAD")
+	_ = dead.lock.Close() // the landing died: the system let go of its lock
+
+	run(t, w.a, "checkout", "-q", "-b", "feature")
+	commit(t, w.a, "f.txt", "1\n", "feat: one")
+	if _, err := land(t, w.a, Options{TempDir: tempDir}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(live.dir); err != nil {
+		t.Errorf("the copy a live landing holds was removed: %v", err)
+	}
+	live.remove(t.Logf)
+	assertNoTempWorktrees(t, w.a, tempDir, 1)
+}

@@ -396,13 +396,16 @@ func (l *lander) checkLocalMain(branch, base string) error {
 }
 
 // mergeAndPush builds the --no-ff merge of branch onto base in a temporary
-// worktree and pushes it. The worktree is removed however this returns.
+// worktree and pushes it. The worktree is removed however this returns, and
+// by the next landing when this one is killed (copies.go).
 func (l *lander) mergeAndPush(branch, base string, attempt int) (merged string, pushed bool, err error) {
-	dir, err := os.MkdirTemp(l.TempDir, "release-damnit-land-")
+	sweepCopies(l.TempDir, l.logf)
+	c, err := newCopy(l.TempDir)
 	if err != nil {
 		return "", false, err
 	}
-	defer l.removeWorktree(dir)
+	defer c.remove(l.logf)
+	dir := c.dir
 
 	if _, err := l.git("worktree", "add", "--quiet", "--detach", dir, base); err != nil {
 		return "", false, err
@@ -443,14 +446,6 @@ func (l *lander) mergeAndPush(branch, base string, attempt int) (merged string, 
 	}
 	pushed, err = l.push(dir, base, proved, attempt)
 	return merged, pushed, err
-}
-
-func (l *lander) removeWorktree(dir string) {
-	if _, err := l.git("worktree", "remove", "--force", dir); err != nil {
-		l.logf("could not remove the temporary worktree %s: %v", dir, err)
-	}
-	_ = os.RemoveAll(dir)
-	_, _ = l.git("worktree", "prune")
 }
 
 // updateLocalMain moves local main to the landed commit without losing any

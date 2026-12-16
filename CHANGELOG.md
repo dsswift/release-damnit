@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.22.0](https://github.com/dsswift/release-damnit/compare/v1.21.1...v1.22.0) (2026-12-16)
+
+### Features
+
+* a commit never has to name an item ([3211fd9](https://github.com/dsswift/release-damnit/commit/3211fd962df3782cd891831d7b7c03850edb6b3e))
+
 ## [1.21.1](https://github.com/dsswift/release-damnit/compare/v1.21.0...v1.21.1) (2026-12-15)
 
 ### Bug Fixes

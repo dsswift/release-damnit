@@ -20,7 +20,7 @@ func runCommit(args []string) int {
 	var work workItems
 	fs.Var(&work, "work", "Item every commit is part of, e.g. APPW-15, added as a \"Work:\" trailer (repeatable, or comma separated); required where vantage.yaml names a work kind")
 	var meets workItems
-	fs.Var(&meets, "meets", "Done when line every commit meets, e.g. APPW-15#2, or none, added as a \"Meets:\" trailer (repeatable, or comma separated); required with --work where vantage.yaml names a kind")
+	fs.Var(&meets, "meets", "Done when line every commit meets, e.g. APPW-15#2, or none, added as a \"Meets:\" trailer (repeatable, or comma separated); optional")
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), `Usage: release-damnit commit [options]
 
@@ -29,10 +29,10 @@ as conventional commits. Claude groups the files and writes the messages; the
 plan must pass the commit rules, with one package per commit. Files that may
 hold secrets (appsettings.json, local.settings.json, docker-compose.yml, .env,
 .env.*, credentials.json) are skipped and never read. Hooks run. Nothing is
-pushed; land does that. In a repo whose vantage.yaml names a work kind,
---work names the item, and every commit ends with its "Work:" trailer.
---meets names the lines of the item's Done when the commits meet, or none,
-as a "Meets:" trailer.
+pushed; land does that. --work names the item the commits are part of,
+when they are part of one, and every commit ends with its "Work:" trailer.
+--meets names lines of the item's Done when the commits meet, as a
+"Meets:" trailer; neither is ever required.
 
 Options:`)
 		fs.PrintDefaults()

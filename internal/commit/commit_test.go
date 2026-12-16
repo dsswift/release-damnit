@@ -397,17 +397,10 @@ func TestRunWorkTrailer(t *testing.T) {
 		return &stub{replies: []Reply{{Commits: []PlannedCommit{{Message: "fix(web): export x", Files: []string{"apps/web/index.ts"}}}}}}
 	}
 	var out bytes.Buffer
-	err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out})
-	if err == nil || !strings.Contains(err.Error(), "pass --work APPW-15") {
-		t.Fatalf("no --work in a tracked repo: err = %v", err)
-	}
 	if err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out, Work: []string{"WEB-3"}}); err == nil || !strings.Contains(err.Error(), "is of kind WEB") {
 		t.Fatalf("--work of another kind: err = %v", err)
 	}
 
-	if err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out, Work: []string{"APPW-15"}}); err == nil || !strings.Contains(err.Error(), "--meets APPW-15#1, or --meets none") {
-		t.Fatalf("--work with no --meets: err = %v", err)
-	}
 	if err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out, Work: []string{"APPW-15"}, Meets: []string{"APP-4#1"}}); err == nil || !strings.Contains(err.Error(), "which this commit does not name") {
 		t.Fatalf("--meets of an item --work lacks: err = %v", err)
 	}

@@ -14,10 +14,10 @@ import (
 // program is written down. Only its work and roadmap kinds matter here.
 const VantageFile = "vantage.yaml"
 
-// Tracking is a repo's per-commit work tracking. When Kind is set, every
-// commit names the item it is part of in a "Work:" trailer: an item of Kind,
-// or of Roadmap when the repo names one. When either is set, a commit that
-// names one of their items says which lines of its Done when it meets.
+// Tracking is the item kinds a repo's commits may name. A commit names the
+// item it is part of in any form Vantage reads, an item of Kind or of
+// Roadmap, and may say which lines of its Done when it meets. Neither is
+// required: Vantage keeps the books from the commits that name an item.
 //
 // Each is a kind's key code (APPW), or a kind's address in a Vantage hub
 // (shop/work, or its list shop/work/work). A space there keys all its work
@@ -64,8 +64,8 @@ func (t Tracking) counts(code string) bool {
 // Trailer returns the paragraph that names items in a commit message,
 // starting with the blank line that sets it apart. Each item must be a key
 // like KIND-15, and one of the repo's kinds when it names any. meets is the
-// "Meets:" line's lines (KIND-15#2) or "none"; the repo's rule needs it when
-// it names a kind.
+// "Meets:" line's lines (KIND-15#2) or "none", and may be empty: a commit
+// never has to say it.
 func (t Tracking) Trailer(items, meets []string) (string, error) {
 	if len(items) == 0 {
 		return "", errors.New("no work items given")
@@ -77,9 +77,6 @@ func (t Tracking) Trailer(items, meets []string) (string, error) {
 	}
 	trailer := "\n\nWork: " + strings.Join(items, ", ")
 	if len(meets) == 0 {
-		if t.Named() {
-			return "", fmt.Errorf("say which lines of its Done when the work meets: --meets %s#1, or --meets none", items[0])
-		}
 		return trailer, nil
 	}
 	if p := meetsProblems(meets, items); len(p) > 0 {

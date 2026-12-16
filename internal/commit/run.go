@@ -76,8 +76,6 @@ func Run(ctx context.Context, opts Options) error {
 		if trailer, err = rules.Work.Trailer(opts.Work, opts.Meets); err != nil {
 			return fmt.Errorf("--work, --meets: %w", err)
 		}
-	case rules.Work.On():
-		return fmt.Errorf("this repo tracks work in %s; pass --work %s naming the item these commits are part of, and --meets with the lines they meet", commitcheck.VantageFile, rules.Work.Example())
 	case len(opts.Meets) > 0:
 		return errors.New("--meets names lines of the items --work names; pass --work too")
 	}

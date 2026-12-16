@@ -211,11 +211,11 @@ var itemPattern = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]*)-([0-9]+)$`)
 // keyPattern finds a word shaped like an item key anywhere in a message.
 var keyPattern = regexp.MustCompile(`[A-Za-z][A-Za-z0-9]*-[0-9]+`)
 
-// checkWork checks that the message names an item of the repo's work or
-// roadmap kind, in any form Vantage reads: a "Work:" trailer, "#APPW-15",
-// a bare "APPW-15", or a forge's closing words ("Fixes APPW-15"), in the
-// header or the body. A "Work:" line must still name only keys of the
-// repo's kinds, since it says nothing else.
+// checkWork checks what a message says about the repo's items, and never
+// that it says anything: a commit may name no item, since Vantage keeps
+// the books from the commits that do. A "Work:" line must name only keys of
+// the repo's kinds, since it says nothing else, and a "Meets:" line must
+// name lines of the items the message names.
 func checkWork(t Tracking, message string) []string {
 	if !t.Named() {
 		return nil
@@ -244,14 +244,7 @@ func checkWork(t Tracking, message string) []string {
 			}
 		}
 	}
-	if t.On() && len(named) == 0 && len(problems) == 0 {
-		ex := t.Example()
-		return []string{fmt.Sprintf("no item named; name the %s item this commit is part of, in any form: \"Work: %s\", \"#%s\", \"Fixes %s\", or a bare %s (%s)", t.kindNames(), ex, ex, ex, ex, VantageFile)}
-	}
-	switch {
-	case len(named) > 0 && !saidMeets:
-		problems = append(problems, fmt.Sprintf("names %s and not the lines it meets; add \"Meets: %s#1\" for each line of its Done when this commit meets, or \"Meets: none\"", strings.Join(named, ", "), named[0]))
-	case saidMeets:
+	if saidMeets {
 		problems = append(problems, meetsProblems(meets, named)...)
 	}
 	return problems

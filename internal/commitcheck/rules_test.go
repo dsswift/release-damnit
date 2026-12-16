@@ -162,14 +162,13 @@ func TestCheck_Work(t *testing.T) {
 		{name: "linear mention", rules: tracked, message: "feat: add a page\n\nPart of APP-4\n\nMeets: none\n"},
 		{name: "jira done", rules: tracked, message: "feat: add a page\n\nAPPW-15 #done\n\nMeets: none\n"},
 		{name: "key in brackets", rules: tracked, message: "feat: add a page [APPW-15]\n\nMeets: none\n"},
-		{name: "another kind's bare key names nothing", rules: tracked, message: "feat: hash with SHA-256 for WEB-3\n", want: []string{`no item named`}},
-		{name: "a key inside a longer word names nothing", rules: tracked, message: "feat: add XAPPW-15 and APPW-15x\n", want: []string{`no item named`}},
-		{name: "a version is no key", rules: tracked, message: "feat: bump APPW-15-2\n", want: []string{`no item named`}},
+		{name: "another kind's bare key names nothing", rules: tracked, message: "feat: hash with SHA-256 for WEB-3\n\nMeets: SHA-256#1\n", want: []string{`which this commit does not name`}},
+		{name: "a key inside a longer word names nothing", rules: tracked, message: "feat: add XAPPW-15 and APPW-15x\n\nMeets: APPW-15#1\n", want: []string{`which this commit does not name`}},
+		{name: "a version is no key", rules: tracked, message: "feat: bump APPW-15-2\n\nMeets: APPW-15#1\n", want: []string{`which this commit does not name`}},
 		{name: "comments and scissors ignored", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: none\n# Please enter the commit message\n# ------------------------ >8 ------------------------\n\nWork: nope\n"},
 
-		{name: "missing", rules: tracked, message: "feat: add a page\n\nSome body.\n", want: []string{`no item named; name the APPW or APP item this commit is part of, in any form: "Work: APPW-15", "#APPW-15", "Fixes APPW-15", or a bare APPW-15 (vantage.yaml)`}},
-		{name: "header only", rules: tracked, message: "feat: add a page\n", want: []string{`no item named`}},
-		{name: "missing names only the work kind", rules: workOnly, message: "feat: add a page\n", want: []string{`name the APPW item`}},
+		{name: "no item named passes: Vantage keeps the books from the commits that name one", rules: tracked, message: "feat: add a page\n\nSome body.\n"},
+		{name: "header only passes", rules: tracked, message: "feat: add a page\n"},
 		{name: "another kind", rules: tracked, message: "feat: add a page\n\nWork: WEB-3\n", want: []string{`"Work: WEB-3": WEB-3 is of kind WEB; name the APPW or APP item this commit is part of`}},
 		{name: "roadmap kind refused when not named", rules: workOnly, message: "feat: add a page\n\nWork: APP-4\n", want: []string{"APP-4 is of kind APP; name the APPW item"}},
 		{name: "kind is case sensitive", rules: tracked, message: "feat: add a page\n\nWork: appw-15\n", want: []string{"is of kind appw"}},
@@ -178,13 +177,13 @@ func TestCheck_Work(t *testing.T) {
 		{name: "a url", rules: tracked, message: "feat: add a page\n\nWork: https://hub.example.com/APPW-15\n\nMeets: none\n", want: []string{"is not an item key"}},
 		{name: "one bad item among good", rules: tracked, message: "feat: add a page\n\nWork: APPW-15, WEB-3\n\nMeets: none\n", want: []string{"WEB-3 is of kind WEB"}},
 		{name: "every bad item", rules: tracked, message: "feat: add a page\n\nWork: WEB-3\nWork: APPW\n", want: []string{"WEB-3 is of kind WEB", `"APPW" is not an item key`}},
-		{name: "a bad header still checks work", rules: tracked, message: "Add a page\n", want: []string{"must look like", `no item named`}},
+		{name: "a bad header still checks work", rules: tracked, message: "Add a page\n\nWork: WEB-3\n", want: []string{"must look like", "WEB-3 is of kind WEB"}},
 		{name: "meets a line", rules: tracked, message: "feat: add a page\n\nWork: APPW-15, APP-4\nMeets: APPW-15#1, APP-4#2\n"},
 		{name: "meets key in any case", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nmeets: APPW-15#3\n"},
-		{name: "roadmap alone: a named item needs Meets", rules: roadmapOnly, message: "feat: add a page\n\nWork: APP-4\n", want: []string{`names APP-4 and not the lines it meets; add "Meets: APP-4#1"`}},
+		{name: "roadmap alone: a named item needs no Meets", rules: roadmapOnly, message: "feat: add a page\n\nWork: APP-4\n"},
 		{name: "roadmap alone: naming nothing passes", rules: roadmapOnly, message: "feat: add a page\n"},
 		{name: "roadmap alone: Meets none passes", rules: roadmapOnly, message: "feat: add a page for APP-4\n\nMeets: none\n"},
-		{name: "no Meets", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\n", want: []string{`names APPW-15 and not the lines it meets`}},
+		{name: "no Meets passes: a closing commit meets every line", rules: tracked, message: "feat: add a page\n\nFixes APPW-15\n"},
 		{name: "Meets an item it does not name", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: APPW-16#1\n", want: []string{`Meets APPW-16#1 names APPW-16, which this commit does not name`}},
 		{name: "Meets not a line", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: APPW-15\n", want: []string{`is not a line like`}},
 		{name: "Meets from 1", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: APPW-15#0\n", want: []string{`counts lines from 1`}},
@@ -192,7 +191,7 @@ func TestCheck_Work(t *testing.T) {
 		{name: "none stands alone", rules: tracked, message: "feat: add a page\n\nWork: APPW-15\nMeets: none, APPW-15#1\n", want: []string{`stands alone`}},
 		{name: "address: any space's key counts", rules: addressed, message: "feat: add a page\n\nWork: SHOP-15\n\nMeets: SHOP-15#1\n"},
 		{name: "address: a renamed code counts", rules: addressed, message: "fix: crash on save in STORE-15\n\nMeets: none\n"},
-		{name: "address: a lower-case word names nothing", rules: addressed, message: "feat: read utf-8 and sha-256\n", want: []string{`no item named; name the shop/work or shop/plan item`}},
+		{name: "address: a lower-case word names nothing", rules: addressed, message: "feat: read utf-8 and sha-256\n\nMeets: sha-256#1\n", want: []string{`which this commit does not name`}},
 		{name: "address: a Work line needs a code", rules: addressed, message: "feat: add a page\n\nWork: shop-15\n", want: []string{"is of kind shop"}},
 		{name: "merge skipped", rules: tracked, message: "Merge branch 'x'\n"},
 		{name: "release commit skipped", rules: tracked, message: "chore: release v1.2.0 [skip ci]\n"},
@@ -221,8 +220,8 @@ func TestTracking_Trailer(t *testing.T) {
 	if got, err := tracked.Trailer([]string{"APPW-15"}, []string{"none"}); err != nil || got != "\n\nWork: APPW-15\nMeets: none" {
 		t.Errorf("Trailer none = %q, %v", got, err)
 	}
-	if _, err := tracked.Trailer([]string{"APPW-15"}, nil); err == nil || !strings.Contains(err.Error(), "--meets APPW-15#1, or --meets none") {
-		t.Errorf("no meets: err = %v", err)
+	if got, err := tracked.Trailer([]string{"APPW-15"}, nil); err != nil || got != "\n\nWork: APPW-15" {
+		t.Errorf("no meets: Trailer = %q, %v", got, err)
 	}
 	if _, err := tracked.Trailer([]string{"APPW-15"}, []string{"APP-4#1"}); err == nil || !strings.Contains(err.Error(), "does not name") {
 		t.Errorf("meets another item: err = %v", err)

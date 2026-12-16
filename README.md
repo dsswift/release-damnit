@@ -126,14 +126,14 @@ Files outside every package can ride along with one package's files. Deletions a
 
 ### Work Items
 
-A repo can ask every commit to name the work it is part of. It turns this on by naming a work kind in the `vantage.yaml` at its root:
+A commit may name the work it is part of, and never has to: Vantage keeps the books from the commits that do. A repo says which items count by naming its kinds in the `vantage.yaml` at its root:
 
 ```yaml
 roadmap: APP   # the kind its roadmap items are
 work: APPW     # the kind its work items are
 ```
 
-Then every checked commit names an item of the work kind or the roadmap kind, in any form Vantage reads, in the header or the body:
+A commit names an item of the work kind or the roadmap kind in any form Vantage reads, in the header or the body:
 
 ```text
 feat(web): add the login page for #APPW-15
@@ -151,19 +151,9 @@ Work: APPW-15
 - A `Work:` line must name only items of the repo's kinds. Name several comma separated (`Work: APPW-15, APP-4`) or on several lines.
 - Each value is a kind's key code (`APPW`), or a kind's address in a Vantage hub (`shop/work`, or its list `shop/work/work`). A Vantage space keys all its work with one code, which its owner may rename, so an address says nothing of the code: where either value is an address, a key of any upper-case code counts (`SHOP-15`, `STORE-15`), and the hub says which keys are the space's items.
 - Only the top-level `work:` and `roadmap:` keys are read. A `# comment` after a value is dropped.
-- With no `vantage.yaml`, or one with no `work:` key, a commit need not name an item. Naming only `roadmap:` does not make naming one required.
-- A commit that names an item of either kind says which lines of the item's Done when it meets, in a `Meets:` trailer: each line as the key, `#`, and its place in the list, from 1 (`Meets: APPW-15#2, APPW-15#3`), or `Meets: none`. This holds where `vantage.yaml` names `work:`, `roadmap:`, or both. A `Meets:` line may name only items the commit names. Vantage ticks each named line with the commit as its evidence.
+- A commit that names no item passes. Work with no item files none, and a commit for it names none.
+- A closing word (`Fixes APPW-15`) says the item is done, and Vantage then meets every code line of its Done when still open. A `Meets:` trailer is optional, for a part finished early: each line as the key, `#`, and its place in the list, from 1 (`Meets: APPW-15#2, APPW-15#3`), or `Meets: none`. A `Meets:` line may name only items the commit names.
 - Commits that skip the check (merges, reverts, fixups, release commits) skip this rule too.
-
-```text
-$ git commit -m "feat(web): add the login page"
-release-damnit check-commit: no item named; name the APPW or APP item this commit is part of, in any form: "Work: APPW-15", "#APPW-15", "Fixes APPW-15", or a bare APPW-15 (vantage.yaml)
-```
-
-```text
-$ git commit -m "feat(web): add the login page" -m "Work: APPW-15"
-release-damnit check-commit: names APPW-15 and not the lines it meets; add "Meets: APPW-15#1" for each line of its Done when this commit meets, or "Meets: none"
-```
 
 ```text
 $ git commit -m "feat(web): add the login page"

@@ -231,7 +231,7 @@ func TestCheckRange_Work(t *testing.T) {
 	for _, f := range Failures(results) {
 		headers = append(headers, f.Header)
 	}
-	if strings.Join(headers, "|") != "fix(web): no trailer|fix(api): other kind" {
+	if strings.Join(headers, "|") != "fix(api): other kind" {
 		t.Errorf("failures = %v", headers)
 	}
 
@@ -240,10 +240,13 @@ func TestCheckRange_Work(t *testing.T) {
 	if r := checkStaged(t, dir, "fix(web): staged\n\nWork: APPW-16\nMeets: none\n"); !r.OK() {
 		t.Errorf("staged with a trailer: problems = %q", r.Problems)
 	}
-	if r := checkStaged(t, dir, "fix(web): staged\n"); r.OK() {
-		t.Error("staged with no trailer passed")
+	if r := checkStaged(t, dir, "fix(web): staged\n"); !r.OK() {
+		t.Errorf("staged with no item: problems = %q", r.Problems)
 	}
-	if r := checkStaged(t, dir, "fix(web): staged\n\nWork: APPW-16\n"); r.OK() {
-		t.Error("staged with no Meets passed")
+	if r := checkStaged(t, dir, "fix(web): staged\n\nWork: APPW-16\n"); !r.OK() {
+		t.Errorf("staged with no Meets: problems = %q", r.Problems)
+	}
+	if r := checkStaged(t, dir, "fix(web): staged\n\nWork: WEB-3\n"); r.OK() {
+		t.Error("staged naming another kind's item passed")
 	}
 }

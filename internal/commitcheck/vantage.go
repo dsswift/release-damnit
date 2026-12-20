@@ -14,16 +14,19 @@ import (
 // program is written down. Only its work and roadmap kinds matter here.
 const VantageFile = "vantage.yaml"
 
-// Tracking is the item kinds a repo's commits may name. A commit names the
-// item it is part of in any form Vantage reads, an item of Kind or of
-// Roadmap, and may say which lines of its Done when it meets. Neither is
-// required: Vantage keeps the books from the commits that name an item.
+// Tracking is the item kinds a repo's own work is, from its vantage.yaml.
+// Naming either turns the commit check on. A commit names the item it is
+// part of in any form Vantage reads, and may say which lines of its Done
+// when it meets. Neither is required: Vantage keeps the books from the
+// commits that name an item.
+//
+// The kinds never limit which items a commit names. A repo's code serves
+// other programs' items too, and the hub, which knows every key code its
+// organization has, says which keys are items. So any key whose code is
+// upper case, as Vantage writes one, counts.
 //
 // Each is a kind's key code (APPW), or a kind's address in a Vantage hub
-// (shop/work, or its list shop/work/work). A space there keys all its work
-// with one code, which its owner may rename, so an address says nothing of
-// the code: where either names an address, any key counts, and the hub
-// says which are the space's items.
+// (shop/work, or its list shop/work/work).
 type Tracking struct {
 	Kind    string
 	Roadmap string
@@ -35,35 +38,13 @@ func (t Tracking) On() bool { return t.Kind != "" }
 // Named reports whether the repo names any item kind, work or roadmap.
 func (t Tracking) Named() bool { return t.Kind != "" || t.Roadmap != "" }
 
-// kinds are the item kinds a Work trailer may name, as vantage.yaml names them.
-func (t Tracking) kinds() []string {
-	var kinds []string
-	if t.Kind != "" {
-		kinds = append(kinds, t.Kind)
-	}
-	if t.Roadmap != "" && t.Roadmap != t.Kind {
-		kinds = append(kinds, t.Roadmap)
-	}
-	return kinds
-}
-
-// addressed reports whether vantage.yaml names a kind by its address.
-func (t Tracking) addressed() bool {
-	return strings.Contains(t.Kind, "/") || strings.Contains(t.Roadmap, "/")
-}
-
-// counts reports whether a key's code names one of the repo's items: any
-// code as Vantage writes one, upper case, where vantage.yaml names an address.
-func (t Tracking) counts(code string) bool {
-	if t.addressed() {
-		return codePattern.MatchString(code)
-	}
-	return contains(t.kinds(), code)
-}
+// counts reports whether a key's code may name an item: any code as
+// Vantage writes one, upper case. The hub says which keys are items.
+func (t Tracking) counts(code string) bool { return codePattern.MatchString(code) }
 
 // Trailer returns the paragraph that names items in a commit message,
 // starting with the blank line that sets it apart. Each item must be a key
-// like KIND-15, and one of the repo's kinds when it names any. meets is the
+// like KIND-15, of any program, with an upper-case code. meets is the
 // "Meets:" line's lines (KIND-15#2) or "none", and may be empty: a commit
 // never has to say it.
 func (t Tracking) Trailer(items, meets []string) (string, error) {

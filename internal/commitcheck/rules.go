@@ -211,11 +211,11 @@ var itemPattern = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]*)-([0-9]+)$`)
 // keyPattern finds a word shaped like an item key anywhere in a message.
 var keyPattern = regexp.MustCompile(`[A-Za-z][A-Za-z0-9]*-[0-9]+`)
 
-// checkWork checks what a message says about the repo's items, and never
-// that it says anything: a commit may name no item, since Vantage keeps
-// the books from the commits that do. A "Work:" line must name only keys of
-// the repo's kinds, since it says nothing else, and a "Meets:" line must
-// name lines of the items the message names.
+// checkWork checks what a message says about items, and never that it says
+// anything: a commit may name no item, since Vantage keeps the books from
+// the commits that do. A "Work:" line must name only item keys, of any
+// program, since it says nothing else, and a "Meets:" line must name lines
+// of the items the message names.
 func checkWork(t Tracking, message string) []string {
 	if !t.Named() {
 		return nil
@@ -250,9 +250,9 @@ func checkWork(t Tracking, message string) []string {
 	return problems
 }
 
-// keysIn returns the item keys of the repo's kinds that stand as whole
-// words in a line: not inside a longer word, a path segment's middle, or a
-// version such as SHA-256 of a kind the repo does not name.
+// keysIn returns the item keys that stand as whole words in a line: not
+// inside a longer word, a path segment's middle, or a version, and with an
+// upper-case code.
 func (t Tracking) keysIn(line string) []string {
 	var keys []string
 	for _, loc := range keyPattern.FindAllStringIndex(line, -1) {
@@ -283,20 +283,21 @@ func (t Tracking) itemProblem(item string) string {
 		return fmt.Sprintf("%q is not an item key like %q; name one or more, comma separated", item, t.Example())
 	}
 	if t.Named() && !t.counts(m[1]) {
-		return fmt.Sprintf("%s is of kind %s; name the %s item this commit is part of (%s)", item, m[1], t.kindNames(), VantageFile)
+		return fmt.Sprintf("%s is not an item key: its code %s is not upper case, as in %q", item, m[1], t.Example())
 	}
 	return ""
 }
 
-// Example is a key the repo's commits may name, to show in a message.
+// Example is a key the repo's commits may name, to show in a message: one
+// of its own kinds where vantage.yaml names a code.
 func (t Tracking) Example() string {
-	if !t.Named() || t.addressed() {
-		return "KIND-15"
+	for _, kind := range []string{t.Kind, t.Roadmap} {
+		if codePattern.MatchString(kind) {
+			return kind + "-15"
+		}
 	}
-	return t.kinds()[0] + "-15"
+	return "KIND-15"
 }
-
-func (t Tracking) kindNames() string { return strings.Join(t.kinds(), " or ") }
 
 // bodyParagraphs splits a raw message into its paragraphs, the header's
 // first, as git keeps it: comment lines are dropped, and nothing below the

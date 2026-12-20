@@ -18,7 +18,7 @@ func runCommit(args []string) int {
 	dryRun := fs.Bool("dry-run", false, "Show the plan and stop")
 	model := fs.String("model", "haiku", "Claude model that writes the plan")
 	var work workItems
-	fs.Var(&work, "work", "Item every commit is part of, e.g. APPW-15, added as a \"Work:\" trailer (repeatable, or comma separated); required where vantage.yaml names a work kind")
+	fs.Var(&work, "work", "Item every commit is part of, e.g. APPW-15, added as a \"Work:\" trailer (repeatable, or comma separated), of any program")
 	var meets workItems
 	fs.Var(&meets, "meets", "Done when line every commit meets, e.g. APPW-15#2, or none, added as a \"Meets:\" trailer (repeatable, or comma separated); optional")
 	fs.Usage = func() {

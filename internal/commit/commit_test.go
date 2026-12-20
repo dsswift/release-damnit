@@ -397,8 +397,8 @@ func TestRunWorkTrailer(t *testing.T) {
 		return &stub{replies: []Reply{{Commits: []PlannedCommit{{Message: "fix(web): export x", Files: []string{"apps/web/index.ts"}}}}}}
 	}
 	var out bytes.Buffer
-	if err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out, Work: []string{"WEB-3"}}); err == nil || !strings.Contains(err.Error(), "is of kind WEB") {
-		t.Fatalf("--work of another kind: err = %v", err)
+	if err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out, Work: []string{"web-3"}}); err == nil || !strings.Contains(err.Error(), "is not an item key") {
+		t.Fatalf("--work with a lower-case code: err = %v", err)
 	}
 
 	if err := Run(context.Background(), Options{Dir: dir, Yes: true, Planner: plan(), Out: &out, Work: []string{"APPW-15"}, Meets: []string{"APP-4#1"}}); err == nil || !strings.Contains(err.Error(), "which this commit does not name") {

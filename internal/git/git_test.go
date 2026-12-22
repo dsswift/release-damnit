@@ -397,3 +397,49 @@ func TestWebURL(t *testing.T) {
 		}
 	}
 }
+
+func TestBreakingNote(t *testing.T) {
+	tests := []struct{ name, message, want string }{
+		{"none", "feat!: drop it", ""},
+		{"one line", "feat!: drop it\n\nBREAKING CHANGE: call /v2 in place of /v1", "call /v2 in place of /v1"},
+		{"hyphen spelling", "feat!: drop it\n\nBREAKING-CHANGE: call /v2", "call /v2"},
+		{"wrapped, then a trailer", "feat(x)!: move tools\n\nBody text.\n\nBREAKING CHANGE: a template's tools is a map;\na list is refused.\nWork: SW-12", "a template's tools is a map; a list is refused."},
+		{"ends at a blank line", "feat!: x\n\nBREAKING CHANGE: move the file\n\nWork: SW-12", "move the file"},
+		{"value on the next line", "feat!: x\n\nBREAKING CHANGE:\nmove the file", "move the file"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := BreakingNote(tc.message); got != tc.want {
+				t.Errorf("BreakingNote = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// A breaking commit read from history carries its footer, and no other
+// commit's message is read for one.
+func TestGetCommitsInRange_ReadsABreakingCommitsFooter(t *testing.T) {
+	dir := t.TempDir()
+	gitIn := func(args ...string) string {
+		t.Helper()
+		out, err := runGit(dir, args...)
+		if err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return out
+	}
+	gitIn("init", "-q", "--initial-branch=main")
+	gitIn("config", "user.email", "agent@example.com")
+	gitIn("config", "user.name", "Agent")
+	gitIn("commit", "-q", "--allow-empty", "-m", "chore: start")
+	base := gitIn("rev-parse", "HEAD")
+	gitIn("commit", "-q", "--allow-empty", "-m", "feat: add\n\nBREAKING CHANGE: not breaking, so not read")
+	gitIn("commit", "-q", "--allow-empty", "-m", "feat!: drop v1\n\nBREAKING CHANGE: call /v2\n\nWork: SW-1")
+	commits, err := GetCommitsInRange(dir, base, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(commits) != 2 || commits[0].BreakingNote != "" || commits[1].BreakingNote != "call /v2" {
+		t.Fatalf("notes: %q, %q", commits[0].BreakingNote, commits[1].BreakingNote)
+	}
+}

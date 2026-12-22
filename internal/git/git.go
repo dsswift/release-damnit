@@ -33,6 +33,10 @@ type Commit struct {
 	// IsBreaking indicates a breaking change: a ! after the type or scope in the subject.
 	IsBreaking bool
 
+	// BreakingNote is what a breaking commit's BREAKING CHANGE: footer
+	// says: how a user moves to it. Read only for a breaking commit.
+	BreakingNote string
+
 	// Files is the list of files changed by this commit.
 	Files []string
 }
@@ -153,6 +157,9 @@ func GetCommitsInRange(repoPath, base, head string) ([]*Commit, error) {
 		subject := parts[1]
 
 		commit := parseCommit(sha, subject)
+		if err := readBreakingNote(repoPath, commit); err != nil {
+			return nil, err
+		}
 
 		// Get changed files for this commit
 		files, err := getChangedFiles(repoPath, sha)
@@ -184,6 +191,9 @@ func GetHeadAlone(repoPath string) ([]*Commit, error) {
 		return nil, fmt.Errorf("unexpected log line for HEAD: %q", output)
 	}
 	commit := parseCommit(parts[0], parts[1])
+	if err := readBreakingNote(repoPath, commit); err != nil {
+		return nil, err
+	}
 	files, err := getChangedFiles(repoPath, parts[0])
 	if err != nil {
 		return nil, fmt.Errorf("failed to get changed files for %s: %w", commit.ShortSHA, err)
@@ -213,6 +223,52 @@ func parseCommit(sha, subject string) *Commit {
 	}
 
 	return commit
+}
+
+// readBreakingNote reads a breaking commit's BREAKING CHANGE: footer
+// into its note; any other commit is left alone.
+func readBreakingNote(repoPath string, commit *Commit) error {
+	if !commit.IsBreaking {
+		return nil
+	}
+	body, err := runGit(repoPath, "log", "-1", "--format=%B", commit.SHA)
+	if err != nil {
+		return fmt.Errorf("failed to read the message of %s: %w", commit.ShortSHA, err)
+	}
+	commit.BreakingNote = BreakingNote(body)
+	return nil
+}
+
+// breakingFooter starts a BREAKING CHANGE footer, in either spelling the
+// conventional commits spec allows.
+var breakingFooter = regexp.MustCompile(`^BREAKING[ -]CHANGE: ?(.*)$`)
+
+// trailerLine starts another footer, such as Work: or Signed-off-by:.
+var trailerLine = regexp.MustCompile(`^[A-Za-z][A-Za-z-]*: `)
+
+// BreakingNote is what a commit message's BREAKING CHANGE: footer says,
+// its wrapped lines joined into one, or empty when it has none. The footer
+// runs to a blank line or the next footer.
+func BreakingNote(message string) string {
+	var note []string
+	in := false
+	for _, line := range strings.Split(message, "\n") {
+		line = strings.TrimRight(line, "\r ")
+		if !in {
+			if m := breakingFooter.FindStringSubmatch(line); m != nil {
+				in = true
+				if s := strings.TrimSpace(m[1]); s != "" {
+					note = append(note, s)
+				}
+			}
+			continue
+		}
+		if strings.TrimSpace(line) == "" || trailerLine.MatchString(line) {
+			break
+		}
+		note = append(note, strings.TrimSpace(line))
+	}
+	return strings.Join(note, " ")
 }
 
 // getChangedFiles returns the list of files changed by a commit.

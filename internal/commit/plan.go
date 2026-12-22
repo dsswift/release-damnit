@@ -175,9 +175,9 @@ func (in input) prompt() string {
 	b.WriteString(`Group these pending git changes into commits and write each commit message.
 
 Rules:
-- Each commit message is a single header line: <type>(<scope>): <description>, or <type>: <description> where a scope is not required.
+- Each commit message is a single header line, except a feat!'s, below: <type>(<scope>): <description>, or <type>: <description> where a scope is not required.
 `)
-	fmt.Fprintf(&b, "- The type is one of: %s. Use feat! only for a breaking change.\n", strings.Join(allowed, ", "))
+	fmt.Fprintf(&b, "- The type is one of: %s. Use feat! only for a breaking change, and give its message a body: a blank line, then \"BREAKING CHANGE: \" and how a user moves to it.\n", strings.Join(allowed, ", "))
 	fmt.Fprintf(&b, "- The description is lowercase, imperative (\"add\", not \"added\"), has no trailing period, and is at most %d characters.\n", in.rules.SubjectMaxLength)
 	b.WriteString(`- Every file below goes in exactly one commit. List files by the path shown (the new path of a rename).
 - A commit touches at most one package. Group related changes together; split unrelated changes into separate commits.

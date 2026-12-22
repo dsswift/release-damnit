@@ -51,6 +51,7 @@ func Generate(entry *Entry) string {
 		sb.WriteString("### ⚠ BREAKING CHANGES\n\n")
 		for _, c := range breaking {
 			sb.WriteString(formatCommitLine(c, entry.RepoURL))
+			sb.WriteString(FormatBreakingNote(c))
 		}
 		sb.WriteString("\n")
 	}
@@ -168,6 +169,16 @@ func formatCommitLine(commit *git.Commit, repoURL string) string {
 	}
 
 	return fmt.Sprintf("* %s (%s)\n", desc, commit.ShortSHA)
+}
+
+// FormatBreakingNote is a breaking commit's BREAKING CHANGE: footer, as
+// the indented line under its bullet that says how a user moves to it, or
+// nothing when it has none.
+func FormatBreakingNote(commit *git.Commit) string {
+	if commit.BreakingNote == "" {
+		return ""
+	}
+	return fmt.Sprintf("  * %s\n", commit.BreakingNote)
 }
 
 // InitialChangelog returns the template for a new CHANGELOG.md file.

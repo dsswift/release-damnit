@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/dsswift/release-damnit/internal/config"
+	"github.com/dsswift/release-damnit/internal/git"
 )
 
 // Rules is what a message is checked against.
@@ -114,6 +115,9 @@ func Check(rules Rules, message string, files []string) Result {
 		result.Problems = []string{fmt.Sprintf("header %q must look like type(scope): description, with one space after the colon", header)}
 	} else {
 		result.Problems = append(result.Problems, checkHeader(rules, h)...)
+		if h.Breaking && h.Type == "feat" && git.BreakingNote(message) == "" {
+			result.Problems = append(result.Problems, "a breaking change says how a user moves to it: add a blank line, then a footer \"BREAKING CHANGE: <what changed and how to move to it>\"; the release notes print it")
+		}
 		result.Problems = append(result.Problems, checkScope(rules, h, files)...)
 	}
 	result.Problems = append(result.Problems, checkWork(rules.Work, message)...)

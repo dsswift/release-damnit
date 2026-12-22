@@ -212,7 +212,7 @@ func packageReleases(cfg *config.Config, report *release.ReleaseReport) ([]*rele
 		}
 		commits := make([]*git.Commit, len(r.Commits))
 		for i, c := range r.Commits {
-			commits[i] = &git.Commit{SHA: c.SHA, ShortSHA: c.SHA[:min(len(c.SHA), 7)], Type: c.Type, Scope: c.Scope, Description: c.Description, IsBreaking: c.Breaking}
+			commits[i] = &git.Commit{SHA: c.SHA, ShortSHA: c.SHA[:min(len(c.SHA), 7)], Type: c.Type, Scope: c.Scope, Description: c.Description, IsBreaking: c.Breaking, BreakingNote: c.BreakingNote}
 		}
 		releases = append(releases, &release.PackageRelease{
 			Package:    pkg,

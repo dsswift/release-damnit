@@ -79,6 +79,10 @@ type CommitInfo struct {
 
 	// Breaking indicates if this is a breaking change.
 	Breaking bool `json:"breaking"`
+
+	// BreakingNote is how a user moves to a breaking change, from its
+	// BREAKING CHANGE: footer.
+	BreakingNote string `json:"breaking_note,omitempty"`
 }
 
 // ReleaseSummary provides aggregate statistics.
@@ -202,11 +206,12 @@ func BuildReleaseReport(result *AnalysisResult, repoURL string) *ReleaseReport {
 		// Convert commits
 		for _, c := range rel.Commits {
 			compRelease.Commits = append(compRelease.Commits, CommitInfo{
-				SHA:         c.SHA,
-				Type:        c.Type,
-				Scope:       c.Scope,
-				Description: c.Description,
-				Breaking:    c.IsBreaking,
+				SHA:          c.SHA,
+				Type:         c.Type,
+				Scope:        c.Scope,
+				Description:  c.Description,
+				Breaking:     c.IsBreaking,
+				BreakingNote: c.BreakingNote,
 			})
 		}
 

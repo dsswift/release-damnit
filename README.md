@@ -111,7 +111,7 @@ Updating:
 The header is `type(scope)!: description`. Scope and `!` are optional.
 
 - The type must be in `types` (default `feat`, `fix`, `chore`, `docs`).
-- `!` marks a breaking change and is allowed only on feat: `feat!: drop v1` or `feat(api)!: drop v1`.
+- `!` marks a breaking change and is allowed only on feat: `feat!: drop v1` or `feat(api)!: drop v1`. A breaking change says how a user moves to it, in a footer after a blank line: `BREAKING CHANGE: call /v2 in place of /v1` (or `BREAKING-CHANGE:`). The footer runs to a blank line or the next footer, such as `Work:`.
 - The description is not empty, starts with a lowercase letter, has no trailing period, and is at most `subject-max-length` characters (default 50).
 
 The scope must match the files:
@@ -643,7 +643,7 @@ feature:  ●───●───●───●─────────●�
 | refactor | none | 0 |
 | test | none | 0 |
 
-Breaking changes (a `!` after the type, as in `feat!:`) always trigger a major bump. A `BREAKING CHANGE:` footer is not read.
+Breaking changes (a `!` after the type, as in `feat!:`) always trigger a major bump. Its `BREAKING CHANGE:` footer is printed under it, in the changelog and the release notes, as how to move to it. A footer on a commit with no `!` does not make it breaking.
 
 For pre-1.0 packages, `feat` triggers patch instead of minor.
 

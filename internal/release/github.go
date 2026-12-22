@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/dsswift/release-damnit/internal/changelog"
 	"github.com/dsswift/release-damnit/internal/git"
 )
 
@@ -88,6 +89,23 @@ func BuildReleaseNotes(rel *PackageRelease, repoURL string) string {
 	features := filterCommitsByType(rel.Commits, "feat")
 	fixes := filterCommitsByType(rel.Commits, "fix")
 	perfs := filterCommitsByType(rel.Commits, "perf")
+
+	// A breaking change comes first, with how a user moves to it.
+	var breaking []*git.Commit
+	for _, c := range rel.Commits {
+		if c.IsBreaking {
+			breaking = append(breaking, c)
+		}
+	}
+	if len(breaking) > 0 {
+		notes.WriteString("### ⚠ BREAKING CHANGES\n\n")
+		for _, c := range breaking {
+			commitLink := formatCommitLink(c, repoURL)
+			notes.WriteString(fmt.Sprintf("* %s (%s)\n", c.Description, commitLink))
+			notes.WriteString(changelog.FormatBreakingNote(c))
+		}
+		notes.WriteString("\n")
+	}
 
 	if len(features) > 0 {
 		notes.WriteString("### Features\n\n")

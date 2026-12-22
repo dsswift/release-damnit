@@ -249,3 +249,22 @@ func TestGitHubReleaseArgs(t *testing.T) {
 		t.Errorf("existing tag args = %s; the release must use the pushed tag, not a new one at --target", existing)
 	}
 }
+
+// A breaking release's notes say how to move to it, from the commit's
+// BREAKING CHANGE: footer, before its features.
+func TestBuildReleaseNotes_BreakingChangeSaysHowToMove(t *testing.T) {
+	rel := &PackageRelease{
+		Package:    &config.Package{Path: ".", Component: "tool"},
+		NewVersion: "2.0.0",
+		Commits: []*git.Commit{
+			{SHA: "abc1234567890", ShortSHA: "abc1234", Type: "feat", Description: "move tools to the shelf", IsBreaking: true, BreakingNote: "a template names each tool by name and level"},
+		},
+	}
+	notes := BuildReleaseNotes(rel, "")
+	breaking := strings.Index(notes, "### ⚠ BREAKING CHANGES")
+	note := strings.Index(notes, "  * a template names each tool by name and level\n")
+	features := strings.Index(notes, "### Features")
+	if breaking < 0 || note < breaking || features < note {
+		t.Errorf("notes do not say how to move before the features:\n%s", notes)
+	}
+}

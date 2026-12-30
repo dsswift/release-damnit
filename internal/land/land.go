@@ -11,7 +11,8 @@
 // Before each push, land runs the repository's check (release-please-config
 // "check") in a checkout of exactly the tree that lands, signs a landing
 // proof for that tree, and pushes it as a git note with the commit, in one
-// atomic push. A check that fails pushes nothing (proof.go).
+// atomic push. A check that fails pushes nothing (proof.go). The landing
+// notes the config names are written and pushed the same way (notes.go).
 //
 // With Proven, land runs no check: it pushes main's own commits only when
 // HEAD already carries a valid proof for its tree, made where the check ran
@@ -73,6 +74,7 @@ type lander struct {
 	remote string // refs/remotes/<remote>/<main>
 
 	notesBase string                 // the remote's proof notes at the last fetch, "" for none
+	noted     map[string]string      // the notes refs this attempt wrote a landing note to, each as the remote had it (notes.go)
 	signer    *proof.Signer          // resolved at the first proof
 	proofs    map[string]proof.Proof // by tree: a tree checked once is not checked again
 	at        change                 // what this attempt lands, for a check to carry (carry.go)
@@ -160,7 +162,7 @@ func (l *lander) fetch(attempt int) (string, error) {
 	if err := git.Stream(l.root, l.Out, "fetch", "--quiet", l.Remote, "+refs/heads/"+l.Main+":"+l.remote); err != nil {
 		return "", err
 	}
-	notes, err := proof.FetchNotes(l.root, l.Remote)
+	notes, err := proof.FetchNotes(l.root, l.Remote, proof.NotesRef)
 	if err != nil {
 		return "", err
 	}
@@ -183,13 +185,16 @@ func (l *lander) check(revRange string) error {
 }
 
 // push pushes dir's HEAD to the remote main, and with proved, the proof
-// notes too, atomically: main never lands without its proof. A rejected push
-// reports whether the remote main or its proofs moved from what was fetched,
-// which is the race worth retrying.
+// notes too, and the landing notes, atomically: main never lands without its
+// proof. A rejected push reports whether the remote main or a notes ref moved
+// from what was fetched, which is the race worth retrying.
 func (l *lander) push(dir, base string, proved bool, attempt int) (pushed bool, err error) {
 	args := []string{"push", "--atomic", l.Remote, "HEAD:refs/heads/" + l.Main}
 	if proved {
 		args = append(args, proof.NotesRef+":"+proof.NotesRef)
+	}
+	for ref := range l.noted {
+		args = append(args, ref+":"+ref)
 	}
 	if err := git.Stream(dir, l.Out, args...); err == nil {
 		return true, nil
@@ -204,6 +209,13 @@ func (l *lander) push(dir, base string, proved bool, attempt int) (pushed bool, 
 	}
 	mainMoved := now != "" && now != base
 	notesMoved := proved && notes != l.notesBase
+	for ref, was := range l.noted {
+		now, err := l.lsRemote(ref)
+		if err != nil {
+			return false, err
+		}
+		notesMoved = notesMoved || now != was
+	}
 	if !mainMoved && !notesMoved {
 		return false, fmt.Errorf("push refused and %s/%s did not move; read the hook/server output above", l.Remote, l.Main)
 	}
@@ -216,7 +228,7 @@ func (l *lander) push(dir, base string, proved bool, attempt int) (pushed bool, 
 	if mainMoved {
 		l.logf("%s/%s moved (now %s), retrying (attempt %d/%d)", l.Remote, l.Main, short(now), attempt+1, l.Attempts)
 	} else {
-		l.logf("another landing pushed its proof first, retrying (attempt %d/%d)", attempt+1, l.Attempts)
+		l.logf("another landing pushed its notes first, retrying (attempt %d/%d)", attempt+1, l.Attempts)
 	}
 	return false, nil
 }
@@ -266,6 +278,9 @@ func (l *lander) landMain() error {
 		l.at = change{base: base, from: base, head: head}
 		proved, err := l.prove(head, l.root)
 		if err != nil {
+			return err
+		}
+		if err := l.writeNotes(head, l.root); err != nil {
 			return err
 		}
 		pushed, err := l.push(l.root, base, proved, attempt)
@@ -442,6 +457,9 @@ func (l *lander) mergeAndPush(branch, base string, attempt int) (merged string, 
 	}
 	proved, err := l.prove(merged, dirs...)
 	if err != nil {
+		return "", false, err
+	}
+	if err := l.writeNotes(merged, dir); err != nil {
 		return "", false, err
 	}
 	pushed, err = l.push(dir, base, proved, attempt)

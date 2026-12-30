@@ -15,12 +15,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dsswift/release-damnit/internal/config"
 	"github.com/dsswift/release-damnit/internal/git"
 )
 
 const (
 	// NotesRef holds every landing proof, one note per landed commit.
-	NotesRef = "refs/notes/release-damnit"
+	NotesRef = config.ProofNotesRef
 
 	// Namespace is the SSH signature namespace of a landing proof, so a
 	// signature made for anything else (a commit, a file) never passes as one.
@@ -176,15 +177,24 @@ func Fingerprint(key string) (string, error) {
 // Sign signs s and returns the proof.
 func (sg Signer) Sign(s Statement) (Proof, error) {
 	s.Signer = sg.Principal
+	sig, err := sg.signText(s.Text(), Namespace)
+	if err != nil {
+		return Proof{}, err
+	}
+	return Proof{Statement: s, Signature: sig}, nil
+}
+
+// signText returns the armored signature over text, in a namespace.
+func (sg Signer) signText(text, namespace string) (string, error) {
 	var stdout, stderr bytes.Buffer
-	cmd := exec.Command("ssh-keygen", "-Y", "sign", "-f", sg.Key, "-n", Namespace)
-	cmd.Stdin = strings.NewReader(s.Text())
+	cmd := exec.Command("ssh-keygen", "-Y", "sign", "-f", sg.Key, "-n", namespace)
+	cmd.Stdin = strings.NewReader(text)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return Proof{}, fmt.Errorf("ssh-keygen could not sign with %s: %v: %s", sg.Key, err, strings.TrimSpace(stderr.String()))
+		return "", fmt.Errorf("ssh-keygen could not sign with %s: %v: %s", sg.Key, err, strings.TrimSpace(stderr.String()))
 	}
-	return Proof{Statement: s, Signature: stdout.String()}, nil
+	return stdout.String(), nil
 }
 
 // ErrUnknownSigner is returned when the allowed signers do not list the key
@@ -261,20 +271,20 @@ func Attach(dir, commit string, p Proof, tempDir string) error {
 	return err
 }
 
-// FetchNotes makes the local NotesRef a copy of the remote's and returns the
-// remote's SHA for it, or "" when the remote has no proofs yet (the local
-// ref is then removed, so a new note starts from nothing).
-func FetchNotes(dir, remote string) (string, error) {
-	out, err := git.Output(dir, "ls-remote", remote, NotesRef)
+// FetchNotes makes a local notes ref a copy of the remote's and returns the
+// remote's SHA for it, or "" when the remote has none yet (the local ref is
+// then removed, so a new note starts from nothing).
+func FetchNotes(dir, remote, ref string) (string, error) {
+	out, err := git.Output(dir, "ls-remote", remote, ref)
 	if err != nil {
 		return "", err
 	}
 	sha, _, _ := strings.Cut(out, "\t")
 	if sha == "" {
-		_, _ = git.Output(dir, "update-ref", "-d", NotesRef)
+		_, _ = git.Output(dir, "update-ref", "-d", ref)
 		return "", nil
 	}
-	if _, err := git.Output(dir, "fetch", "--quiet", remote, "+"+NotesRef+":"+NotesRef); err != nil {
+	if _, err := git.Output(dir, "fetch", "--quiet", remote, "+"+ref+":"+ref); err != nil {
 		return "", err
 	}
 	return sha, nil

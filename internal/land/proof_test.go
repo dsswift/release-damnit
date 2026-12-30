@@ -215,7 +215,7 @@ exit 0
 	if err != nil {
 		t.Fatalf("land: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "another landing pushed its proof first") || !strings.Contains(out, "its proof moves to") {
+	if !strings.Contains(out, "another landing pushed its notes first") || !strings.Contains(out, "its proof moves to") {
 		t.Errorf("the retry did not keep the proof:\n%s", out)
 	}
 	if runs := w.checkRuns(t); len(runs) != 1 {

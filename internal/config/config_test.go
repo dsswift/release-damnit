@@ -488,3 +488,18 @@ func TestLoad_CommitScope(t *testing.T) {
 		t.Errorf("engine Scope = %q, want the component", got)
 	}
 }
+
+func TestParseLandingNotes(t *testing.T) {
+	notes, err := ParseLandingNotes([]byte(`{"landing-notes": {"refs/notes/b": " two ", "refs/notes/a/x": "one"}}`))
+	if err != nil || len(notes) != 2 || notes[0] != (LandingNote{"refs/notes/a/x", "one"}) || notes[1] != (LandingNote{"refs/notes/b", "two"}) {
+		t.Errorf("notes = %v, %v", notes, err)
+	}
+	for _, bad := range []string{
+		`{"refs/heads/main": "one"}`, `{"refs/notes/": "one"}`, `{"refs/notes/a:refs/heads/main": "one"}`,
+		`{"refs/notes/release-damnit": "one"}`, `{"refs/notes/a": ""}`, `{"refs/notes/a": "one\ntwo"}`,
+	} {
+		if notes, err := ParseLandingNotes([]byte(`{"landing-notes": ` + bad + `}`)); err == nil {
+			t.Errorf("%s is read as %v", bad, notes)
+		}
+	}
+}

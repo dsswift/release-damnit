@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.25.0](https://github.com/dsswift/release-damnit/compare/v1.24.0...v1.25.0) (2026-12-30)
+
+### Features
+
+* keep signed notes with each landing ([a753bb5](https://github.com/dsswift/release-damnit/commit/a753bb56d33a422d388e6b5b72ee7d62b068d2f9))
+
 ## [1.24.0](https://github.com/dsswift/release-damnit/compare/v1.23.0...v1.24.0) (2026-12-22)
 
 ### Features

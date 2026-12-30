@@ -5,3 +5,56 @@ service: github/dsswift/release-damnit/cmd/release-damnit
 icon:
   name: release_damnit
   file: logo.svg
+# What release-damnit lets people and agents do. `commands` are its own. An
+# id never changes: a commit names one as `Feature: <id>`. A change that
+# adds or removes a way in changes this list in the same commit.
+domains:
+- id: commits
+  title: Commits
+- id: landing
+  title: Landing
+- id: releases
+  title: Releases
+features:
+- id: commit-rules
+  title: Commit rules, checked before a commit
+  domain: commits
+  status: released
+  surfaces:
+    commands: [release-damnit check-commit, release-damnit check-commits, release-damnit hooks]
+- id: commit
+  title: Pending changes committed by package
+  domain: commits
+  status: released
+  surfaces:
+    commands: [release-damnit commit]
+- id: land
+  title: Landing with a signed proof of the check
+  domain: landing
+  status: released
+  surfaces:
+    commands: [release-damnit land, release-damnit check, release-damnit attest, release-damnit verify]
+- id: sync
+  title: A checkout kept at the newest main
+  domain: landing
+  status: released
+  surfaces:
+    commands: [release-damnit sync]
+- id: version
+  title: Versions and changelogs from the commits
+  domain: releases
+  status: released
+  surfaces:
+    commands: [release-damnit]
+- id: publish
+  title: Tags and releases
+  domain: releases
+  status: released
+  surfaces:
+    commands: [release-damnit publish]
+- id: init
+  title: A repository set up to release
+  domain: releases
+  status: released
+  surfaces:
+    commands: [release-damnit init]

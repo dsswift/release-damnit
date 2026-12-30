@@ -155,12 +155,18 @@ func checkPriority() []string {
 // output going to out. Git's own variables are dropped, so a check that runs
 // git acts on dir.
 func runCheck(dir, check string, out io.Writer) error {
-	argv := append(checkPriority(), "sh", "-c", check)
+	return runShell(dir, check, out, out)
+}
+
+// runShell runs one of the repository's own command lines the way runCheck
+// says.
+func runShell(dir, command string, stdout, stderr io.Writer) error {
+	argv := append(checkPriority(), "sh", "-c", command)
 	name, args := argv[0], argv[1:]
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
-	cmd.Stdout = out
-	cmd.Stderr = out
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
 	for _, kv := range os.Environ() {
 		if name, _, _ := strings.Cut(kv, "="); name != "GIT_DIR" && name != "GIT_WORK_TREE" && name != "GIT_INDEX_FILE" {
 			cmd.Env = append(cmd.Env, kv)

@@ -251,6 +251,23 @@ A release that lands meanwhile rewrites the version in each extra file. When the
 
 A repository whose config names no `check` lands as before, with a warning that the landing carries no proof. A pipeline that verifies refuses it.
 
+### Landing notes
+
+Some tools learn things about a commit that git cannot give again, such as what a plan or a test run saw that day. A repository can have land keep them with the commit. Name a notes ref and the command that prints the note:
+
+```json
+{
+  "check": "make check",
+  "landing-notes": {
+    "refs/notes/coverage": "make -s coverage-summary"
+  }
+}
+```
+
+After the check passes, land fetches that notes ref, runs the command with `sh -c` in a checkout of exactly the commit that lands, and signs what it printed with the same key as the proof. The text and its signature become the note on the landed commit, pushed in the same atomic push. The command can read the notes of earlier landings, since land has just fetched them. It must print text that names what it is of, such as the commit's tree, if a reader is to trust the note later: the signature covers the text exactly, in the SSH signature namespace of the ref's full name.
+
+A command that prints nothing leaves no note. One that fails stops the landing, and nothing is pushed. When another landing pushed its notes first, land fetches them, runs the command again, and retries. `land --proven` runs no command, so it writes no landing note.
+
 ### Check while you work, land in seconds
 
 An agent runs the full check while it works, on the files it is about to commit. Land would run it again on the same tree. Run it through release-damnit instead, and land does not:
@@ -435,6 +452,7 @@ release-damnit uses your existing Release Please configuration files unchanged:
 | `types` | top | Allowed commit types (default `["feat","fix","chore","docs"]`). `"feat!"` means the same as `"feat"`. |
 | `subject-max-length` | top | Longest commit description (default 50). |
 | `check` | top | The repository's full check, one command line. `land` runs it before every landing and signs its proof; `verify` checks the proof names it. See "The landing proof". |
+| `landing-notes` | top | Map of notes ref to command. `land` keeps what each command prints as a signed note on the landed commit. See "Landing notes". |
 | `machine-paths` | top | Files, folders ending in `/`, or patterns, that only machines write. A commit that changes only these and the release files needs no landing proof. See "Verifying". |
 
 Unknown keys are ignored. Every tag, compare link and release name comes from the same tag rule, so they always match.

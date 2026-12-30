@@ -63,7 +63,7 @@ func Verify(opts VerifyOptions) (Verified, error) {
 		return Verified{}, err
 	}
 	if opts.Remote != "" {
-		if _, err := FetchNotes(root, opts.Remote); err != nil {
+		if _, err := FetchNotes(root, opts.Remote, NotesRef); err != nil {
 			return Verified{}, fmt.Errorf("could not fetch the landing proofs from %s: %w", opts.Remote, err)
 		}
 	}
@@ -214,15 +214,21 @@ func machineOwned(root string, allow []string) (owned, error) {
 // CheckAt is the check command the repository names at rev, or "" when its
 // release config there names none.
 func CheckAt(dir, rev string) (string, error) {
-	path := rev + ":" + config.ConfigFile
-	if _, err := git.Output(dir, "cat-file", "-e", path); err != nil {
-		return "", nil
-	}
-	data, err := git.Output(dir, "cat-file", "blob", path)
-	if err != nil {
+	data, held, err := configAt(dir, rev)
+	if err != nil || !held {
 		return "", err
 	}
-	return config.ParseCheck([]byte(data))
+	return config.ParseCheck(data)
+}
+
+// configAt is the release config at rev, and false when there is none.
+func configAt(dir, rev string) ([]byte, bool, error) {
+	path := rev + ":" + config.ConfigFile
+	if _, err := git.Output(dir, "cat-file", "-e", path); err != nil {
+		return nil, false, nil
+	}
+	data, err := git.Output(dir, "cat-file", "blob", path)
+	return []byte(data), err == nil, err
 }
 
 func subject(root, commit string) string {

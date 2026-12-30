@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -49,6 +50,18 @@ type Config struct {
 	// commit that changes nothing but these and the release files needs no
 	// landing proof.
 	MachinePaths []string
+
+	// LandingNotes are the notes land writes on each landing beside its proof.
+	LandingNotes []LandingNote
+}
+
+// LandingNote is a git note land writes on the commit it lands: what a
+// command prints there, signed, under a notes ref of its own.
+type LandingNote struct {
+	// Ref is the full name of the notes ref, such as "refs/notes/coverage".
+	Ref string
+	// Command is one shell command line.
+	Command string
 }
 
 // ConfigFile and ManifestFile are the release-please file names at the repo root.
@@ -129,12 +142,13 @@ type releasePleaseConfig struct {
 	// not set its own. Absent means the conventional "-".
 	TagSeparator *string `json:"tag-separator"`
 	// IncludeComponentInTag is the repo-wide default; absent means true.
-	IncludeComponentInTag *bool    `json:"include-component-in-tag"`
-	Scopes                []string `json:"scopes"`
-	Types                 []string `json:"types"`
-	SubjectMaxLength      *int     `json:"subject-max-length"`
-	Check                 string   `json:"check"`
-	MachinePaths          []string `json:"machine-paths"`
+	IncludeComponentInTag *bool             `json:"include-component-in-tag"`
+	Scopes                []string          `json:"scopes"`
+	Types                 []string          `json:"types"`
+	SubjectMaxLength      *int              `json:"subject-max-length"`
+	Check                 string            `json:"check"`
+	MachinePaths          []string          `json:"machine-paths"`
+	LandingNotes          map[string]string `json:"landing-notes"`
 }
 
 type packageConfig struct {
@@ -212,6 +226,10 @@ func Load(repoRoot string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	notes, err := validLandingNotes(rpConfig.LandingNotes)
+	if err != nil {
+		return nil, err
+	}
 
 	// Build config
 	config := &Config{
@@ -223,6 +241,7 @@ func Load(repoRoot string) (*Config, error) {
 		SubjectMaxLength: subjectMax,
 		Check:            check,
 		MachinePaths:     rpConfig.MachinePaths,
+		LandingNotes:     notes,
 	}
 
 	// Build linked groups lookup (component name -> group name)
@@ -478,6 +497,41 @@ func ParseCheck(data []byte) (string, error) {
 		return "", fmt.Errorf("failed to parse release-please-config.json: %w", err)
 	}
 	return validCheck(c.Check)
+}
+
+// ParseLandingNotes returns the "landing-notes" of a
+// release-please-config.json's contents, in the order of their refs.
+func ParseLandingNotes(data []byte) ([]LandingNote, error) {
+	var c struct {
+		LandingNotes map[string]string `json:"landing-notes"`
+	}
+	if err := json.Unmarshal(data, &c); err != nil {
+		return nil, fmt.Errorf("failed to parse release-please-config.json: %w", err)
+	}
+	return validLandingNotes(c.LandingNotes)
+}
+
+// ProofNotesRef holds the landing proofs, which no landing note may touch.
+const ProofNotesRef = "refs/notes/release-damnit"
+
+var notesRef = regexp.MustCompile(`^refs/notes/[A-Za-z0-9][A-Za-z0-9_-]*(/[A-Za-z0-9][A-Za-z0-9_-]*)*$`)
+
+func validLandingNotes(named map[string]string) ([]LandingNote, error) {
+	var notes []LandingNote
+	for ref, command := range named {
+		command = strings.TrimSpace(command)
+		switch {
+		case !notesRef.MatchString(ref):
+			return nil, fmt.Errorf("landing-notes names %q, which is not a notes ref such as refs/notes/coverage", ref)
+		case ref == ProofNotesRef:
+			return nil, fmt.Errorf("landing-notes names %s, which holds the landing proofs", ref)
+		case command == "" || strings.ContainsAny(command, "\r\n"):
+			return nil, fmt.Errorf("landing-notes %s must be one command line, got %q", ref, command)
+		}
+		notes = append(notes, LandingNote{Ref: ref, Command: command})
+	}
+	sort.Slice(notes, func(i, j int) bool { return notes[i].Ref < notes[j].Ref })
+	return notes, nil
 }
 
 func validCheck(check string) (string, error) {

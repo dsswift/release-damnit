@@ -32,6 +32,7 @@ var commands = map[string]func(args []string) int{
 	"sync":          runSync,
 	"hooks":         runHooks,
 	"publish":       runPublish,
+	"watch":         runWatch,
 	"init":          runInit,
 }
 
@@ -76,6 +77,7 @@ Commands:
   sync [dir...]            Fast-forward local main to the remote, carrying uncommitted changes
   hooks                    Install the commit-msg hook that runs check-commit
   publish                  Commit the version files, tag that commit, push, create releases
+  watch [commit]           Wait until a landed commit is released and live; end at once when its release fails
   init                     Scaffold release config, workflow and hook for a single repo (GitHub)
 
   Run release-damnit <command> -h for a command's options.

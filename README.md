@@ -373,13 +373,32 @@ release-damnit publish --report-file report.json --add package-lock.json
 1. It commits exactly the files the release wrote (VERSION, changelog, extra-files, manifest) plus each `--add` path, as `chore: release web v1.1.0, api v0.3.1 [skip ci]`. A single package with bare tags gets `chore: release v1.4.0 [skip ci]`.
 2. It makes an annotated tag per release on that commit.
 3. It pushes the commit, then the tags. When the branch moved, it rebases the version commit onto the new tip, moves the tags, and retries. When what landed would itself release one of the packages (a `feat`, `fix`, `perf`, or breaking commit that touches it), it pushes nothing instead: the version commit would sit on top of that change without counting it, and the next run, starting from the new tag, would never see it. The run of that commit releases everything since the last tag, at the bump it calls for. A refused tag push is retried too, up to `--attempts` times: once the version commit is on the branch, no later run could tag it.
-4. It creates the GitHub or GitLab releases on the pushed tags.
+4. It creates the GitHub or GitLab releases on the pushed tags, trying again for over a minute when the provider fails.
 
-A report with no releases does nothing. Options: `--report-file` (required), `--remote` (`origin`), `--branch` (`main`), `--provider` (`auto`, `github`, `gitlab`), `--gitlab-token` (or `GITLAB_RELEASE_TOKEN`), `--attempts` (5), `--add <path>` (repeatable), `--skip-ci` (`message` or `push-option`).
+A report with no releases does nothing, except in a run that was started again (`--rerun`, true when `GITHUB_RUN_ATTEMPT` is over 1): the run before it may have stopped after it pushed its tags, so publish hands on the tags at HEAD, and the jobs that build them go on. Options: `--report-file` (required), `--remote` (`origin`), `--branch` (`main`), `--provider` (`auto`, `github`, `gitlab`), `--gitlab-token` (or `GITLAB_RELEASE_TOKEN`), `--attempts` (5), `--add <path>` (repeatable), `--skip-ci` (`message` or `push-option`).
 
 `--skip-ci push-option` leaves `[skip ci]` out of the message and pushes the version commit with `git push -o ci.skip` instead. Use it on GitLab: there the marker skips every pipeline for that commit, so the tag pipeline that builds the release would never run.
 
 When `GITHUB_OUTPUT` is set, publish writes `released`, `tag` and `version` (of the first release), `tags` (space-separated), and `<component>--tag_name` and `<component>--version` per release.
+
+## Watching a Release
+
+```bash
+release-damnit watch 1a2b3c4 --live 'curl -s https://app.example.com/healthz'
+```
+
+`watch` waits until a landed commit (default: HEAD) is out, and it always ends. Run it in the background after a landing, in place of a loop of your own: a hand-written loop tends to wait for the good end alone, and a release that failed then waits forever.
+
+| Exit | What happened |
+|---|---|
+| 0 | The branch a deployment follows holds the commit, and every `--live` command prints a version that holds it |
+| 1 | The newest run of a workflow that holds the commit failed (its name and link are printed), or no such run is left and the commit is not out |
+| 3 | The time ran out (`--timeout`, one hour) |
+
+- **The branch** is `--until`, or else the remote's `proven`, then `released`. With neither, the release is out when the newest run of each workflow is green.
+- **A newer push that holds the commit carries it**, so its runs are the ones read. A cancelled run is neither green nor red.
+- **`--live`** (repeatable) is a shell command that prints a running copy's version anywhere in its output, such as an image name. The version is judged by its tag, so a later release that holds the commit counts.
+- Runs come from `gh` or `glab`, each with its own sign-in. A look that fails is made again.
 
 ## Scaffolding a Repo
 

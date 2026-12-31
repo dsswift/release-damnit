@@ -97,7 +97,9 @@ func TestWait_AlwaysEnds(t *testing.T) {
 			}
 			first := step("v1.0.0")
 			w.landed, w.newer = step("v1.1.0"), step("v1.2.0")
+			sh(t, w.dir, "tag", "v1", w.landed)
 			sh(t, w.dir, "push", "-q", "origin", "HEAD:main", first+":refs/heads/released", "--tags")
+			sh(t, w.dir, "tag", "-f", "v1", first) // a major tag that has moved on the remote since
 
 			clock, looks, lives := at, 0, 0
 			o := Options{Dir: w.dir, Commit: w.landed, Remote: "origin", Branch: "main", Out: io.Discard,

@@ -52,6 +52,12 @@ features:
   status: released
   surfaces:
     commands: [release-damnit publish]
+- id: watch
+  title: A wait for a release that always ends
+  domain: releases
+  status: released
+  surfaces:
+    commands: [release-damnit watch]
 - id: init
   title: A repository set up to release
   domain: releases

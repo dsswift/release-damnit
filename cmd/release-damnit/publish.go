@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/dsswift/release-damnit/internal/git"
@@ -30,6 +31,7 @@ func runPublish(args []string) int {
 	gitlabToken := fs.String("gitlab-token", os.Getenv("GITLAB_RELEASE_TOKEN"), "GitLab project access token (or GITLAB_RELEASE_TOKEN)")
 	attempts := fs.Int("attempts", 5, "Pushes to try when the branch keeps moving")
 	skipCI := fs.String("skip-ci", string(publish.SkipCIMessage), "How the version commit skips CI: message ([skip ci] in the message) or push-option (git push -o ci.skip; use on GitLab, where the marker also skips tag pipelines)")
+	rerun := fs.Bool("rerun", rerunFromEnv(), "This pipeline run was started again: with nothing to version, go on with the tags at HEAD (default: true when GITHUB_RUN_ATTEMPT is over 1)")
 	var add pathList
 	fs.Var(&add, "add", "Another changed file to put in the version commit (repeatable)")
 	fs.Usage = func() {
@@ -69,6 +71,7 @@ Options:`)
 		RepoURL:    repoURL,
 		Out:        os.Stderr,
 		SkipCI:     publish.SkipCI(*skipCI),
+		Rerun:      *rerun,
 		CreateReleases: func(result *release.AnalysisResult) error {
 			return createProviderReleases(result, *provider, repoURL, wd, *gitlabToken)
 		},
@@ -86,6 +89,12 @@ Options:`)
 		fmt.Printf("Published %s at %s\n", outcome.Tags[0].Name, outcome.Commit[:min(len(outcome.Commit), 9)])
 	}
 	return 0
+}
+
+// rerunFromEnv reads GitHub's count of a run's attempts.
+func rerunFromEnv() bool {
+	attempt, err := strconv.Atoi(os.Getenv("GITHUB_RUN_ATTEMPT"))
+	return err == nil && attempt > 1
 }
 
 // createProviderReleases makes a release per pushed tag on GitHub or GitLab.

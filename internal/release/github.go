@@ -56,7 +56,10 @@ func CreateGitHubReleases(result *AnalysisResult, opts *GitHubReleaseOptions) ([
 		if opts.ExistingTags {
 			ghRelease.TargetSHA = ""
 		}
-		if err := executeGitHubRelease(opts.RepoPath, ghRelease, opts.ExistingTags); err != nil {
+		if err := createAgain(ghRelease.TagName,
+			func() error { return executeGitHubRelease(opts.RepoPath, ghRelease, opts.ExistingTags) },
+			func() bool { return gitHubReleaseExists(opts.RepoPath, ghRelease.TagName) },
+		); err != nil {
 			return releases, fmt.Errorf("failed to create release for %s: %w", rel.Package.Component, err)
 		}
 
@@ -174,6 +177,12 @@ func executeGitHubRelease(repoPath string, ghRelease *GitHubRelease, existingTag
 	cmd.Stderr = os.Stderr
 
 	return cmd.Run()
+}
+
+func gitHubReleaseExists(repoPath, tag string) bool {
+	cmd := exec.Command("gh", "release", "view", tag, "--json", "tagName")
+	cmd.Dir = repoPath
+	return cmd.Run() == nil
 }
 
 // GitHubReleaseArgs returns the gh arguments that create ghRelease. With

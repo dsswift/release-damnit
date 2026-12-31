@@ -3,6 +3,7 @@ package publish
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -341,6 +342,34 @@ func TestPublish_NoReleaseIsANoOp(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(output); string(data) != "released=false\n" {
 		t.Errorf("GITHUB_OUTPUT = %q", data)
+	}
+}
+
+// A run that pushed its tags and stopped leaves nothing to version. Run
+// again, it must hand the same tags on, or nothing ever builds them.
+func TestPublish_ARerunGoesOnWithTheTagsAtHead(t *testing.T) {
+	c := newCI(t, singleRepo, `{".": "1.0.0"}`, singleRepoFiles())
+	commit(t, c.checkout, "feature.go", "package main\n", "feat: add")
+	run(t, c.checkout, "push", "-q", "origin", "main")
+	broken := func(*release.AnalysisResult) error { return errors.New("HTTP 500") }
+	if _, err := Run(Options{Dir: c.checkout, ReportFile: analyze(t, c.checkout, ""), CreateReleases: broken}); err == nil {
+		t.Fatal("a release that was not created is an error")
+	}
+	head := run(t, c.remote, "rev-parse", "main")
+
+	again := Options{Dir: c.checkout, ReportFile: analyze(t, c.checkout, ""), Rerun: true}
+	fake := &fakeReleases{}
+	again.CreateReleases = fake.create
+	outcome, err := Run(again)
+	if err != nil || !outcome.Released || outcome.Commit != head || len(outcome.Tags) != 1 || outcome.Tags[0].Name != "v1.1.0" || strings.Join(fake.tags, " ") != "v1.1.0" {
+		t.Errorf("outcome %+v, releases %v, err %v", outcome, fake.tags, err)
+	}
+
+	// main moved on: the newer run carries the change.
+	commit(t, c.checkout, "notes.md", "x\n", "docs: notes")
+	again.ReportFile = analyze(t, c.checkout, "")
+	if outcome, err := Run(again); err != nil || outcome.Released {
+		t.Errorf("outcome %+v, err %v", outcome, err)
 	}
 }
 

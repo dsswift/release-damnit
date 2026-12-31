@@ -99,7 +99,8 @@ func Wait(opts Options) error {
 	}
 	w := &watcher{Options: opts, root: root, holds: map[string]bool{}}
 	if err := w.fetch(); err != nil {
-		return err
+		// Each look asks again, and what is here already is enough to start.
+		w.logf("%v", err)
 	}
 	if w.commit, err = w.git("rev-parse", "--verify", "--quiet", opts.Commit+"^{commit}"); err != nil {
 		return fmt.Errorf("%s is no commit here", opts.Commit)
@@ -284,8 +285,10 @@ func (w *watcher) contains(ref string) bool {
 	return err == nil
 }
 
+// fetch takes the branches and the new tags on them. Never --tags: git then
+// fails on a tag that moves with each release, such as v2.
 func (w *watcher) fetch() error {
-	_, err := w.git("fetch", "--quiet", "--tags", w.Remote)
+	_, err := w.git("fetch", "--quiet", w.Remote)
 	return err
 }
 

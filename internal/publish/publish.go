@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -47,6 +49,11 @@ type Options struct {
 	// CreateReleases makes the provider releases once the tags are pushed.
 	// result.MergeInfo.HeadSHA is the version commit. Nil creates none.
 	CreateReleases func(result *release.AnalysisResult) error
+
+	// Rerun says the pipeline is running this release a second time. A run
+	// that stopped after it pushed its tags left nothing to version, so the
+	// tags at HEAD are the release, and their builds go on.
+	Rerun bool
 
 	// Out receives progress lines and git's own output.
 	Out io.Writer
@@ -113,7 +120,7 @@ func Run(opts Options) (Outcome, error) {
 		return Outcome{}, err
 	}
 	p := &publisher{Options: opts}
-	if len(report.Releases) == 0 {
+	if len(report.Releases) == 0 && !opts.Rerun {
 		p.logf("the report has no releases; nothing to publish")
 		return Outcome{}, nil
 	}
@@ -124,6 +131,9 @@ func Run(opts Options) (Outcome, error) {
 	cfg, err := config.Load(p.root)
 	if err != nil {
 		return Outcome{}, err
+	}
+	if len(report.Releases) == 0 {
+		return p.takeUp(cfg)
 	}
 	releases, err := packageReleases(cfg, report)
 	if err != nil {
@@ -160,19 +170,53 @@ func Run(opts Options) (Outcome, error) {
 		return Outcome{}, err
 	}
 
-	outcome := Outcome{Released: true, Commit: commit, Tags: tags}
-	if opts.CreateReleases != nil {
-		result := &release.AnalysisResult{
-			MergeInfo: &git.MergeInfo{HeadSHA: commit},
-			Releases:  releases,
-			Config:    cfg,
-			RepoURL:   opts.RepoURL,
-		}
-		if err := opts.CreateReleases(result); err != nil {
-			return outcome, fmt.Errorf("the version commit and tags are pushed, but creating the releases failed: %w", err)
-		}
+	return p.release(cfg, releases, Outcome{Released: true, Commit: commit, Tags: tags})
+}
+
+// release creates the provider releases of tags that are pushed.
+func (p *publisher) release(cfg *config.Config, releases []*release.PackageRelease, outcome Outcome) (Outcome, error) {
+	if p.CreateReleases == nil {
+		return outcome, nil
+	}
+	result := &release.AnalysisResult{
+		MergeInfo: &git.MergeInfo{HeadSHA: outcome.Commit},
+		Releases:  releases,
+		Config:    cfg,
+		RepoURL:   p.RepoURL,
+	}
+	if err := p.CreateReleases(result); err != nil {
+		return outcome, fmt.Errorf("the version commit and tags are pushed, but creating the releases failed; run this job again to go on from here: %w", err)
 	}
 	return outcome, nil
+}
+
+// takeUp goes on with the release whose tags are at HEAD. HEAD with none is a
+// push that cuts no version, or a branch a later run has moved on.
+func (p *publisher) takeUp(cfg *config.Config) (Outcome, error) {
+	at, err := p.git("tag", "--points-at", "HEAD")
+	if err != nil {
+		return Outcome{}, err
+	}
+	here := strings.Fields(at)
+	var releases []*release.PackageRelease
+	var tags []Tag
+	for _, path := range slices.Sorted(maps.Keys(cfg.Packages)) {
+		pkg := cfg.Packages[path]
+		if name := pkg.TagName(pkg.CurrentVersion); slices.Contains(here, name) {
+			releases = append(releases, &release.PackageRelease{Package: pkg, NewVersion: pkg.CurrentVersion})
+			tags = append(tags, Tag{Name: name, Component: pkg.Component, Version: pkg.CurrentVersion})
+		}
+	}
+	if len(tags) == 0 {
+		p.logf("the report has no releases; nothing to publish")
+		return Outcome{}, nil
+	}
+	head, err := p.git("rev-parse", "HEAD")
+	if err != nil {
+		return Outcome{}, err
+	}
+	p.logf("an earlier run tagged %s and stopped; going on from there", strings.Join(here, " "))
+	return p.release(cfg, releases, Outcome{Released: true, Commit: head, Tags: tags})
 }
 
 type publisher struct {
